@@ -3853,6 +3853,7 @@ void main(){
     // khuôn mặt: ảnh đông người không lọt khung dọc → thu vừa khung, nền mờ (trừ khi người dùng tự chọn)
     const fu = o.faceU && !c.user ? o.faceU : null;
     if (fu && mode === 'crop' && !c.fit && fu.n > 3 && (fu.x2 - fu.x1 + fu.mh * 0.8) * sw * kCover > W * 1.02) mode = 'blur';
+    if (fu && mode === 'crop' && fu.n <= 3) { if (mx > 0) { const lim = 0.2 * W / mx; fx_ = clamp(fx_, -lim, lim); } if (my > 0) { const lim = 0.16 * H / my; fy_ = clamp(fy_, -lim, lim); } } // có mặt người: lia/rung không đẩy mặt ra khỏi vùng giữa khung
     const k = mode === 'crop' ? kCover : kFit;
     const iw = sw * k, ih = shh * k;
     const sx = clamp(c.subjectX == null ? 0.5 : c.subjectX, 0.03, 0.97), sy = clamp(c.subjectY == null ? (o.band ? 0.36 : 0.5) : c.subjectY, 0.03, 0.97);
@@ -4073,7 +4074,7 @@ const PLAY = (() => {
       const sl = plan.slots[L.j], x = info[L.j]; const so = sourceOf(L, keep, exact);
       const tin = x.dIn ? (S.TRANSITIONS[sl.transitionIn.type] || {}) : {};
       const nx = L.j + 1 < plan.slots.length ? plan.slots[L.j + 1] : null; const tout = nx && info[L.j + 1].dIn ? (S.TRANSITIONS[nx.transitionIn.type] || {}) : {};
-      const lp = ENG.layerParams({ faceU: (band || !plan.manual) && window.FACEMAP ? (FACEMAP[sl.clip.shotId] || (band && window.ensureFace ? ensureFace(sl.clip) : null)) : null, slot: sl, clip: sl.clip, t: L.tl, L: x.L, hIn: x.hIn, dIn: x.dIn, dOut: x.hOut * 2, eIn: tin.in || null, eOut: tout.out || null, W, H: band ? Math.round(H * 0.64) : H, band, beat: s.beatPeriod || 0.5, globalLut: s.lut, index: L.j, sw: so.w, sh: so.h, fitMode: s.fit || 'crop' });
+      const lp = ENG.layerParams({ faceU: (band || !plan.manual) && window.FACEMAP ? (FACEMAP[sl.clip.shotId] || (st.shotById[sl.clip.shotId] && st.shotById[sl.clip.shotId].faceU) || (band && window.ensureFace ? ensureFace(sl.clip) : null)) : null, slot: sl, clip: sl.clip, t: L.tl, L: x.L, hIn: x.hIn, dIn: x.dIn, dOut: x.hOut * 2, eIn: tin.in || null, eOut: tout.out || null, W, H: band ? Math.round(H * 0.64) : H, band, beat: s.beatPeriod || 0.5, globalLut: s.lut, index: L.j, sw: so.w, sh: so.h, fitMode: s.fit || 'crop' });
       lp.src = so.src; lp._v = so.v; return lp;
     };
     const fr = { A: mk(Ls.A), B: Ls.B ? mk(Ls.B, true) : null, time: Ls.T };
@@ -5838,7 +5839,7 @@ async function build(variant) {
   try {
     while (!st.music || st.files.some((id) => st.media[id].status === 'wait')) { $('#bBuild .t').textContent = 'Đang đọc file…'; await sleep(250); }
     await ensureAnalyzed((t) => { $('#bBuild .t').textContent = t; });
-    BC('Dò khuôn mặt'); await facePass((t) => { $('#bBuild .t').textContent = t; }); BC('Phân tích xong toàn bộ, chuẩn bị dựng'); rebuildShots(); if (!st.shots.length) throw new Error('Chưa có ảnh/video dùng được');
+    BC('Dò khuôn mặt'); await facePass((t) => { $('#bBuild .t').textContent = t; }); try { const im = st.files.filter((id) => st.media[id].kind === 'image' && !st.media[id].off); const nf = im.filter((id) => (st.media[id].shots || []).some((sh) => sh.faceU)).length; if (im.length) toast(`Nhận diện khuôn mặt: ${nf}/${im.length} ảnh`, nf === 0); } catch (_) {} BC('Phân tích xong toàn bộ, chuẩn bị dựng'); rebuildShots(); if (!st.shots.length) throw new Error('Chưa có ảnh/video dùng được');
     if (st.oneImage && !(st.media[st.oneImage] && st.media[st.oneImage].status === 'done')) st.oneImage = null;
     const useShots = st.oneImage ? (st.media[st.oneImage].shots || []).slice(0, 1) : st.shots;
     togglePlay(false);
