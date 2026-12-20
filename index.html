@@ -2994,6 +2994,13 @@ function toast(msg, bad) {
   clearTimeout(toastT); toastT = setTimeout(() => { t.className = 'toast'; }, bad ? 5000 : 2600);
 }
 const isMobile = () => window.matchMedia('(max-width: 820px)').matches;
+// dấu vết bước đang chạy: nếu trình duyệt đóng trang đột ngột (hết RAM) thì lần mở sau biết đã sập ở đâu
+window.HV_CRASH = null;
+window.BC = (t) => { try { localStorage.setItem('hvBC', t + ' · ' + new Date().toLocaleTimeString('vi-VN')); } catch (_) {} };
+try { const lb = localStorage.getItem('hvBC'); if (lb && !/^(clean|bg|boot)/.test(lb)) window.HV_CRASH = lb; } catch (_) {}
+BC('boot');
+document.addEventListener('visibilitychange', () => { BC(document.hidden ? 'bg' : 'boot-resume'); });
+window.addEventListener('pagehide', () => BC('clean'));
 const uid = () => Math.random().toString(36).slice(2, 9);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const S = hvreq('style'), A = hvreq('autoedit'), DIR = hvreq('director'), REC = hvreq('recipes'), VEL = hvreq('velocity'), MUS = hvreq('music'), CLP = hvreq('clips'), LAB = hvreq('labels'), SFX = hvreq('sfx'), DSP = hvreq('dsp');
@@ -3042,7 +3049,7 @@ const icEl = (n, sz) => { const s = document.createElement('span'); s.className 
 
 // ảnh lớn (điện thoại chụp 12–48MP) → thu về tối đa 2048px để xem trước mượt, không tràn bộ nhớ GPU
 async function loadBitmap(file, max) {
-  max = max || 2048; let b;
+  max = max || (window.matchMedia('(max-width: 820px)').matches ? 1440 : 2048); let b;
   try { b = await createImageBitmap(file); }
   catch (_) { b = await new Promise((res, rej) => { const im = new Image(); im.onload = () => createImageBitmap(im).then(res, rej); im.onerror = () => rej(new Error('Không đọc được ảnh')); im.src = URL.createObjectURL(file); }); }
   const k = max / Math.max(b.width, b.height); if (k >= 1) return b;
@@ -3350,9 +3357,13 @@ const AN = (() => {
     const isImage = item.kind === 'image';
     let grid, clipS, thumbs, dur, w, h; let audioP = null;
     if (isImage) {
-      let bmp;
-      try { bmp = await createImageBitmap(item.file); }
+      let bmp = item.bitmap || null; const reuse = !!bmp;
+      try { if (!bmp) bmp = await createImageBitmap(item.file); }
       catch (e) { bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => createImageBitmap(im).then(res, rej); im.onerror = () => rej(new Error(/\.(heic|heif)$/i.test(item.name || '') ? 'Trình duyệt này chưa đọc được ảnh HEIC (hãy mở bằng Safari trên iPhone/Mac, hoặc đổi sang JPG)' : 'Không đọc được ảnh này')); im.src = item.url; }); }
+            { // ảnh lớn: thu nhỏ ngay (tối đa 1600px) rồi giải phóng bản gốc để điện thoại không hết RAM
+        const k = 1600 / Math.max(bmp.width, bmp.height);
+        if (k < 1 && !reuse) { const c0 = document.createElement('canvas'); c0.width = Math.max(1, Math.round(bmp.width * k)); c0.height = Math.max(1, Math.round(bmp.height * k)); c0.getContext('2d').drawImage(bmp, 0, 0, c0.width, c0.height); try { bmp.close && bmp.close(); } catch (_) {} bmp = await createImageBitmap(c0); c0.width = c0.height = 0; }
+      }
       const cv = document.createElement('canvas'), cc = document.createElement('canvas');
       grid = [toRGB(grab(bmp, AW, AH, cv))]; clipS = [{ t: 0, rgba: grab(bmp, SZ, SZ, cc, bmp.width, bmp.height, true).slice() }];
       thumbs = [{ t: 0, url: thumbOf(bmp, bmp.width, bmp.height) }]; dur = 0; w = bmp.width; h = bmp.height; item.bitmap = bmp;
@@ -5399,6 +5410,14 @@ function init() {
   GZ.init($('#ov'), st, { select, snapshot, changed: (final, snap) => { if (final) { if (snap) { st.undo.push(snap); st.redo = []; } afterEdit(true); } else { PLAY.refresh(); } }, pause: () => togglePlay(false) });
   bind(); renderLib(); renderMusicTab(); renderTextTab(); renderInspector(); layout(); updateEmpty();
   window.addEventListener('resize', () => { layout(); TL.draw(); });
+  if (window.HV_CRASH) { // lần trước trang bị đóng đột ngột: báo bước đã sập và chuyển sang chế độ nhẹ
+    const c = window.HV_CRASH; window.HV_CRASH = null; window.HV_SAFE = true; st.settings.useClip = false; BC('boot');
+    const bn = el('div', { style: 'position:fixed;left:10px;right:10px;top:10px;z-index:99999;background:#3a1d1d;color:#fff;border:1px solid #ff6b6b;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.45;box-shadow:0 6px 24px #000a' },
+      el('b', {}, 'Lần trước trang bị trình duyệt đóng đột ngột'), el('div', {}, 'Bước đang chạy: ', el('b', {}, c)),
+      el('div', { style: 'opacity:.85;margin-top:4px' }, 'Thường do hết bộ nhớ. Đã tạm tắt AI hiểu nội dung để nhẹ hơn (bật lại trong Cài đặt). Hãy chụp màn hình này gửi người hỗ trợ.'),
+      el('button', { class: 'btn', style: 'margin-top:8px', onclick: () => bn.remove() }, 'Đóng'));
+    document.body.append(bn);
+  }
   restoreProject();
 }
 
@@ -5598,7 +5617,7 @@ function addFiles(list) {
 }
 const probeQ = []; let probing = 0;
 function probePump() {
-  while (probing < 3 && probeQ.length) {
+  while (probing < (isMobile() ? 1 : 3) && probeQ.length) {
     const m = st.media[probeQ.shift()]; if (!m) continue; probing++;
     probeMedia(m).then(() => { m.status = 'done'; }).catch((e) => { m.status = 'error'; m.err = e.message; toast(m.name + ': ' + e.message, true); })
       .finally(() => { probing--; rebuildShots(); renderLib(); renderMusicTab(); updateEmpty(); saveSoon(); probePump();
@@ -5652,22 +5671,22 @@ function ensureFace(clip) {
 // phân tích đầy đủ cho chế độ Auto (lần đầu bấm Tạo video); file đã phân tích thì bỏ qua
 async function ensureAnalyzed(onText) {
   const need = st.files.filter((id) => { const m = st.media[id]; return m.status === 'done' && !m.off && m.analyzed === false; });
-  if (need.length && st.settings.useClip && AN.clipState.status !== 'ready') { onText('Tải mô hình AI…'); try { await AN.loadClip(() => showAn()); } catch (e) { st.settings.useClip = false; } }
+  if (need.length && st.settings.useClip && AN.clipState.status !== 'ready') { BC('Tải mô hình AI'); onText('Tải mô hình AI…'); try { await AN.loadClip(() => showAn()); } catch (e) { st.settings.useClip = false; } }
   if (st.music && st.music.light && st.musicBuf) { onText('Phân tích nhạc…'); const a = await AN.analyzeBuffer(st.musicBuf); st.music = a; renderMusicTab(); TL.draw(); }
   need.forEach((id) => { st.media[id].an = 'wait'; anQueue.push(id); }); pump();
   while (st.files.some((id) => ['wait', 'run'].includes(st.media[id].an))) { const n = need.filter((id) => st.media[id].an === 'done' || st.media[id].an === 'error').length; onText(`Phân tích ${n}/${need.length}…`); await sleep(250); }
 }
 async function pump() {
-  while (anRunning < ((navigator.hardwareConcurrency || 4) >= 8 && !isMobile() ? 3 : 2) && anQueue.length) {
+  while (anRunning < (isMobile() ? 1 : (navigator.hardwareConcurrency || 4) >= 8 ? 3 : 2) && anQueue.length) {
     const id = anQueue.shift(); const m = st.media[id]; if (!m) continue; anRunning++;
-    m.an = 'run'; m.progress = 0; renderLib(); showAn();
+    m.an = 'run'; m.progress = 0; renderLib(); showAn(); BC('Phân tích ' + (m.kind === 'image' ? 'ảnh' : 'video') + ' “' + (m.name || '').slice(0, 24) + '” ' + Math.round((m.size || 0) / 1e5) / 10 + 'MB');
     (async () => {
       try {
         const r = await AN.analyzeClip(m, { useClip: st.settings.useClip && AN.clipState.status === 'ready', onProgress: (p) => { m.progress = p; showAn(); } });
         m.w = r.w; m.h = r.h; m.duration = r.dur; m.shots = r.shots; m.analyzed = true; m.an = 'done';
         if (m.kind === 'image' && !m.bitmap) m.bitmap = await loadBitmap(m.file);
       } catch (e) { m.an = 'error'; m.err = e.message; toast(m.name + ': ' + e.message, true); }
-      anRunning--; rebuildShots(); renderLib(); showAn(); pump(); saveSoon();
+      anRunning--; BC('Phân tích xong 1 file'); rebuildShots(); renderLib(); showAn(); pump(); saveSoon();
     })();
   }
 }
@@ -5804,7 +5823,7 @@ async function build(variant) {
   try {
     while (!st.music || st.files.some((id) => st.media[id].status === 'wait')) { $('#bBuild .t').textContent = 'Đang đọc file…'; await sleep(250); }
     await ensureAnalyzed((t) => { $('#bBuild .t').textContent = t; });
-    rebuildShots(); if (!st.shots.length) throw new Error('Chưa có ảnh/video dùng được');
+    BC('Phân tích xong toàn bộ, chuẩn bị dựng'); rebuildShots(); if (!st.shots.length) throw new Error('Chưa có ảnh/video dùng được');
     if (st.oneImage && !(st.media[st.oneImage] && st.media[st.oneImage].status === 'done')) st.oneImage = null;
     const useShots = st.oneImage ? (st.media[st.oneImage].shots || []).slice(0, 1) : st.shots;
     togglePlay(false);
@@ -5817,7 +5836,7 @@ async function build(variant) {
       fit: st.settings.fit, origAudio: st.settings.origAudio, sfx: st.settings.sfx, musicFile: 'music', theme: 'auto',
       window: r ? { start: r.a, end: Math.min(D, r.b), fadeIn: r.a > 0.05 ? 0.04 : 0, fadeOut: r.b < D - 0.2 ? Math.min(1.5, (r.b - r.a) * 0.08) : 0 } : undefined };
     if (prev) pushUndo();
-    const plan = A.build(st.music, useShots, opts);
+    BC('Dựng kịch bản video'); const plan = A.build(st.music, useShots, opts); BC('Dựng kịch bản xong, vẽ xem trước');
     if (!st.oneImage) videoSafe(plan);
     if (st.oneImage) { // một ảnh: mọi đoạn dùng ảnh đó, cắt liền theo nhịp, hiệu ứng làm mới ở mỗi nhát
       plan.slots.forEach((s, i) => { if (i > 0 && !(s.sectionStart && ['drop', 'chorus'].includes(s.section) && /flash|zoom/.test(s.transitionIn.type))) { s.transitionIn = { type: 'cut', dur: 0 }; } FX.ensureHits(s); });
@@ -6415,7 +6434,7 @@ async function doExport(W, H, fps, q) {
     gl.width = W; gl.height = H;
     const orig = {};
     for (const s of st.plan.slots) { if (s.audio && s.audio.orig > 0 && !orig[s.clip.file] && st.media[s.clip.file]) { msg.textContent = 'Đọc tiếng gốc…'; try { orig[s.clip.file] = await AN.ctx().decodeAudioData(await st.media[s.clip.file].file.arrayBuffer()); } catch (_) {} } }
-    const blob = await EXP.run({ plan: st.plan, W, H, fps, quality: q, origBuffers: orig, onProgress: (p, t) => { bar.style.width = Math.round(p * 100) + '%'; if (t) msg.textContent = t; } });
+    BC('Xuất video'); const blob = await EXP.run({ plan: st.plan, W, H, fps, quality: q, origBuffers: orig, onProgress: (p, t) => { bar.style.width = Math.round(p * 100) + '%'; if (t) msg.textContent = t; } });
     const url = URL.createObjectURL(blob); const file = new File([blob], fname, { type: 'video/mp4' });
     let saved = '', where = '';
     if (window.HVN) { try { const r = await HVN.save(fname, await blob.arrayBuffer()); saved = 'ok'; where = 'Đã lưu vào ' + (r.split(/[\\/]/).slice(-2, -1)[0] || 'thư mục'); st._lastPath = r; } catch (e) { saved = ''; } }
@@ -6464,7 +6483,7 @@ async function loadProject(pj) {
   }
   st.sid = pj.sid || null; st._dirtySess = false;
   Object.assign(st, { prompt: pj.prompt || '', genre: pj.genre || 'auto', recipe: pj.recipe || 'auto', recipes: Array.isArray(pj.recipes) ? pj.recipes : [], mixRecipes: pj.mixRecipes !== false, seed: pj.seed || 1 });
-  Object.assign(st.settings, pj.settings || {});
+  Object.assign(st.settings, pj.settings || {}); if (window.HV_SAFE) st.settings.useClip = false;
   Object.assign(st, { fxLock: pj.fxLock || {}, fxAll: pj.fxAll || null, oneImage: pj.oneImage || null, lutPick: pj.lutPick || null, transAll: pj.transAll || null, mode: pj.mode || 'auto' });
   if (pj.music && pj.music.silent) st.music = pj.music;
   if ((pj.v || 1) < 2) { st.settings.sfx = false; if (pj.plan) { pj.plan.sfx = []; pj.plan.settings.sfx = false; } } // bản cũ: bỏ tiếng chuyển cảnh
