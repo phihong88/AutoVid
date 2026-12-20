@@ -3443,7 +3443,7 @@ const AN = (() => {
     return { shots, dur, w, h };
   }
 
-  return { analyzeMusic, analyzeBuffer, decodeMusic, analyzeClip, loadClip, loadFace, detectFaces, faceSummary, clipState, ctx };
+  return { analyzeMusic, analyzeBuffer, decodeMusic, analyzeClip, loadClip, loadFace, detectFaces, faceSummary, applyFace, clipState, ctx };
 })();
 
 // ===== engine.js =====
@@ -5668,6 +5668,20 @@ function ensureFace(clip) {
   (async () => { try { await AN.loadFace(); const F = AN.faceSummary(await AN.detectFaces(m.bitmap, m.bitmap.width, m.bitmap.height)); if (F && F.n) { FACEMAP[id] = { n: F.n, x1: F.x1, y1: F.y1, x2: F.x2, y2: F.y2, cx: F.cx, cy: F.cy, mh: F.mh }; PLAY.refresh(); } } catch (e) { console.warn('face', e); } })();
   return null;
 }
+// dò lại khuôn mặt cho ảnh chưa có (phân tích trước đó bị bỏ sót / mở lại dự án) để căn người vào giữa khung dọc
+async function facePass(onText) {
+  const todo = st.files.filter((id) => { const m = st.media[id]; return m && m.kind === 'image' && m.status === 'done' && !m.off && m.bitmap && !m.faceTried && (m.shots || []).some((sh) => !sh.faceU); });
+  if (!todo.length) return;
+  try { await AN.loadFace(); } catch (e) { console.warn('face', e); if (!window.HV_FACEERR) { window.HV_FACEERR = 1; toast('Không dò được khuôn mặt: ' + ((e && e.message) || e), true); } return; }
+  let n = 0;
+  for (const id of todo) {
+    const m = st.media[id]; n++; onText && onText(`Dò khuôn mặt ${n}/${todo.length}…`);
+    try { const F = AN.faceSummary(await AN.detectFaces(m.bitmap, m.bitmap.width, m.bitmap.height)); m.faceTried = true; if (F && F.n) for (const sh of m.shots) if (!sh.faceU) AN.applyFace(sh, F); }
+    catch (e) { console.warn('face', e); }
+    await sleep(0);
+  }
+  rebuildShots(); saveSoon();
+}
 // phân tích đầy đủ cho chế độ Auto (lần đầu bấm Tạo video); file đã phân tích thì bỏ qua
 async function ensureAnalyzed(onText) {
   const need = st.files.filter((id) => { const m = st.media[id]; return m.status === 'done' && !m.off && m.analyzed === false; });
@@ -5823,7 +5837,7 @@ async function build(variant) {
   try {
     while (!st.music || st.files.some((id) => st.media[id].status === 'wait')) { $('#bBuild .t').textContent = 'Đang đọc file…'; await sleep(250); }
     await ensureAnalyzed((t) => { $('#bBuild .t').textContent = t; });
-    BC('Phân tích xong toàn bộ, chuẩn bị dựng'); rebuildShots(); if (!st.shots.length) throw new Error('Chưa có ảnh/video dùng được');
+    BC('Dò khuôn mặt'); await facePass((t) => { $('#bBuild .t').textContent = t; }); BC('Phân tích xong toàn bộ, chuẩn bị dựng'); rebuildShots(); if (!st.shots.length) throw new Error('Chưa có ảnh/video dùng được');
     if (st.oneImage && !(st.media[st.oneImage] && st.media[st.oneImage].status === 'done')) st.oneImage = null;
     const useShots = st.oneImage ? (st.media[st.oneImage].shots || []).slice(0, 1) : st.shots;
     togglePlay(false);
