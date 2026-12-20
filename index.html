@@ -3310,7 +3310,7 @@ const AN = (() => {
       const arm = () => { clearTimeout(stall); stall = setTimeout(finish, 6000); };
       const take = (t) => {
         const gi = Math.round(t * AFPS); if (!grid[gi]) grid[gi] = toRGB(grab(v, AW, AH, cv));
-        if (t - lastClip >= Math.max(1.4, (v.duration || 0) / 18)) { lastClip = t; clipS.push({ t, rgba: grab(v, SZ, SZ, cc, v.videoWidth, v.videoHeight, true).slice() }); if (faceS.length < 10) { const fc = document.createElement('canvas'); fc.width = v.videoWidth > v.videoHeight ? 640 : 360; fc.height = Math.round(fc.width * v.videoHeight / Math.max(1, v.videoWidth)); fc.getContext('2d').drawImage(v, 0, 0, fc.width, fc.height); faceS.push({ t, c: fc }); } }
+        if (t - lastClip >= Math.max(1.4, (v.duration || 0) / 18)) { lastClip = t; clipS.push({ t, rgba: grab(v, SZ, SZ, cc, v.videoWidth, v.videoHeight, true).slice() }); if (faceS.length < 20) { const fc = document.createElement('canvas'); fc.width = v.videoWidth > v.videoHeight ? 640 : 360; fc.height = Math.round(fc.width * v.videoHeight / Math.max(1, v.videoWidth)); fc.getContext('2d').drawImage(v, 0, 0, fc.width, fc.height); faceS.push({ t, c: fc }); } }
         if (t - lastThumb >= 1) { lastThumb = t; thumbs.push({ t, url: thumbOf(v, v.videoWidth, v.videoHeight) }); }
         if (onProgress && v.duration) onProgress(Math.min(1, t / v.duration));
       };
@@ -3367,7 +3367,7 @@ const AN = (() => {
       const cv = document.createElement('canvas'), cc = document.createElement('canvas');
       grid = [toRGB(grab(bmp, AW, AH, cv))]; clipS = [{ t: 0, rgba: grab(bmp, SZ, SZ, cc, bmp.width, bmp.height, true).slice() }];
       thumbs = [{ t: 0, url: thumbOf(bmp, bmp.width, bmp.height) }]; dur = 0; w = bmp.width; h = bmp.height; item.bitmap = bmp;
-      try { var faceImg = faceSummary(await detectFaces(bmp, bmp.width, bmp.height)); } catch (e) { console.warn('face', e); }
+      try { var faceImg = faceSummary(await detectFaces(bmp, bmp.width, bmp.height)); } catch (e) { console.warn('face', e); if (!window.HV_FACEERR && window.toast) { window.HV_FACEERR = 1; try { toast('Không dò được khuôn mặt: ' + ((e && e.message) || e), true); } catch (_) {} } }
     } else {
       audioP = audioOf(item.file); // giải mã âm thanh song song với lúc lấy khung hình
       const r = await sampleVideo(item.url, opts.onProgress); ({ grid, clipS, thumbs, dur, w, h } = r); var faceS = r.faceS || [];
@@ -3436,7 +3436,7 @@ const AN = (() => {
       if (isImage) { for (const sh of shots) applyFace(sh, faceImg); }
       else if (faceS && faceS.length) {
         const det = []; for (const f of faceS) { try { det.push({ t: f.t, s: faceSummary(await detectFaces(f.c, f.c.width, f.c.height)) }); } catch (e) { break; } }
-        for (const sh of shots) { const fs = det.filter((d) => d.s && d.t >= sh.start - 0.2 && d.t <= sh.end + 0.2).map((d) => d.s); applyFace(sh, fs.length ? merge(fs) : null); }
+        for (const sh of shots) { let fs = det.filter((d) => d.s && d.t >= sh.start - 0.2 && d.t <= sh.end + 0.2).map((d) => d.s); if (!fs.length) { const mid = (sh.start + sh.end) / 2; const near = det.filter((d) => d.s && Math.abs(d.t - mid) <= 2.5).sort((a, b) => Math.abs(a.t - mid) - Math.abs(b.t - mid))[0]; if (near) fs = [near.s]; } applyFace(sh, fs.length ? merge(fs) : null); }
       }
     } catch (e) { console.warn('face', e); }
     for (const sh of shots) CLP.momentsOf(sh);
@@ -5690,7 +5690,7 @@ async function pump() {
     })();
   }
 }
-function rebuildShots() { st.shots = st.files.filter((id) => st.media[id].status === 'done' && !st.media[id].off).flatMap((id) => st.media[id].shots || []); st.shotById = Object.fromEntries(st.files.flatMap((id) => st.media[id].shots || []).map((s) => [s.id, s])); for (const s of Object.values(st.shotById)) if (s.faceU) FACEMAP[s.id] = s.faceU; }
+function rebuildShots() { st.shots = st.files.filter((id) => st.media[id].status === 'done' && !st.media[id].off).flatMap((id) => st.media[id].shots || []); st.shotById = Object.fromEntries(st.files.flatMap((id) => st.media[id].shots || []).map((s) => [s.id, s])); for (const s of Object.values(st.shotById)) if (s.faceU) FACEMAP[s.id] = s.faceU; try { for (const sh of st.shots) if (sh.faceU && window.FACEMAP && !FACEMAP[sh.id]) FACEMAP[sh.id] = sh.faceU; } catch (_) {} }
 function showAn() {
   const pend = st.files.filter((id) => ['wait', 'run'].includes(st.media[id].an)); const box = $('#anBox');
   const cl = AN.clipState.status === 'loading';
