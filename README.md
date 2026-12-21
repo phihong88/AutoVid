@@ -1,1 +1,1 @@
-# AutoCutVideo
+# AutoVid
