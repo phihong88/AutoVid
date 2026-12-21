@@ -118,6 +118,7 @@ svg.i { display: block; flex: none; }
 #inspBody h4 { margin: 2px 0 6px; font-size: 14px; }
 .meta { color: var(--text2); font-size: 12px; margin-bottom: 10px; }
 .grp { border-top: 1px solid var(--line); padding: 10px 0; }
+.tooltiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } .tooltiles button { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line2); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; text-align: left; } .tooltiles button:hover { border-color: #ececef; }
 .insph { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); } .insph b { font-size: 14px; }
 .fxsum { background: var(--panel2); border: 1px solid var(--line2); border-radius: 12px; padding: 4px 10px; margin: 8px 0 10px; }
 .fxsr { display: flex; align-items: center; gap: 8px; padding: 7px 0; } .fxsr + .fxsr { border-top: 1px solid var(--line); }
@@ -4749,6 +4750,7 @@ const TL = (() => {
       const q = (p.titles || []).slice().reverse().find((ti) => t >= ws() + ti.start - 6 / T.pps && t <= ws() + ti.start + ti.dur + 6 / T.pps);
       if (q) { const xs = X(ws() + q.start), xe = xs + q.dur * T.pps; return { kind: 'title', id: q.id, mode: Math.abs(x - xs) < 8 ? 'L' : Math.abs(x - xe) < 8 ? 'R' : 'M' }; }
     }
+    if (y >= L.tit && y < L.tit + L.titH && st.subs && st.subs.on !== false && window.HVSubs && HVSubs.lines().some((l) => t >= l.start - 0.1 && t <= l.end + 0.1)) return { kind: 'subs' };
     if (y >= L.sfx - 2 && y < L.sfx + L.sfxH + 2) { const k = (p.sfx || []).findIndex((e) => Math.abs(X(ws() + e.time) - x) < 8); if (k >= 0) return { kind: 'sfx', k }; }
     return { kind: 'empty', t };
   }
@@ -4788,6 +4790,7 @@ const TL = (() => {
       else { const k = h.side === 'L' ? h.i - 1 : h.i; const a = st.plan.slots[k], b = st.plan.slots[k + 1]; T.drag.k = k; T.drag.t0 = a.t1; T.drag.lo = a.t0 + 0.15; T.drag.hi = b.t1 - 0.15; } }
     else if (h.kind === 'edge') { const a = st.plan.slots[h.k], b = st.plan.slots[h.k + 1]; T.drag.kind = 'edge'; T.drag.k = h.k; T.drag.t0 = a.t1; T.drag.lo = a.t0 + 0.15; T.drag.hi = b.t1 - 0.15; if (st.plan.manual) { T.drag.man = T.cb.manualEdgeStart(h.k); T.drag.lo = a.t0 + 0.2; T.drag.hi = a.t1 + 600; } T.drag.snap = T.cb.snapshot(); T.cb.pause && T.cb.pause(); }
     else if (h.kind === 'title') { const q = st.plan.titles.find((t) => t.id === h.id); T.drag.kind = 'title'; T.drag.s0 = q.start; T.drag.d0 = q.dur; T.drag.snap = T.cb.snapshot(); T.cb.select({ type: 'title', id: h.id }); }
+    else if (h.kind === 'subs') { T.drag.kind = 'pan'; T.cb.select({ type: 'subs' }); }
     else T.drag.kind = 'pan';
   }
   function move(e) {
@@ -4987,7 +4990,7 @@ const GZ = (() => {
     if (PLAY.P.playing) { cb.pause(); }
     if (ptrs.size === 2 && drag) { const [a, b] = [...ptrs.values()]; drag.mode = 'pinch'; drag.d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); drag.a0 = Math.atan2(b[1] - a[1], b[0] - a[0]); drag.m0 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; drag.last = { d: drag.d0, a: drag.a0, m: drag.m0 }; return; }
     const [x, y] = toCanvas(e); let b = box();
-    if (ptrs.size === 1 && window.HVSubs && HVSubs.hit(x, y) && !(st.sel && st.sel.type === 'title' && b && inBox(b, x, y))) { ptrs.delete(e.pointerId); try { ov.releasePointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); setTimeout(() => HVSubs.editAt(ov, dims()), 0); return; }
+    if (ptrs.size === 1 && window.HVSubs && HVSubs.hit(x, y) && !(st.sel && st.sel.type === 'title' && b && inBox(b, x, y))) { ptrs.delete(e.pointerId); try { ov.releasePointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); if (!(st.sel && st.sel.type === 'subs')) cb.select({ type: 'subs' }); setTimeout(() => HVSubs.editAt(ov, dims()), 0); return; }
     let mode = null;
     if (b) {
       const k = 1 / dims().k; const [rx, ry] = rotHandle(b);
@@ -5672,7 +5675,7 @@ const FX = (() => {
   function reveal() {
     const p = st.plan; if (p) {
       const k = transTarget(); const ty = k != null && p.slots[k] ? p.slots[k].transitionIn.type : null; if (ty && TBY[ty] && TBY[ty].cat) tcat = TBY[ty].cat;
-      const i = targetSlot(); const cp = i != null && i >= 0 ? curPreset(i, st.fxTarget) : null; if (cp && BY[cp] && BY[cp].cat) stripCat = BY[cp].cat;
+      const i = targetSlot(); const cpa = i != null && i >= 0 ? curPreset(i, st.fxTarget) : null; const cp = Array.isArray(cpa) ? cpa[0] : cpa; if (cp && BY[cp] && BY[cp].cat) stripCat = BY[cp].cat;
     }
     wantReveal = true; render();
   }
@@ -6382,7 +6385,7 @@ const HVSubs = (() => {
       if (brk) { cur = { start: s, end: e, words: [], idx: [], ln: w.ln }; L.push(cur); }
       cur.words.push({ start: s, end: e, text: w.text }); cur.idx.push(i); cur.end = e;
     });
-    L.forEach((l, k) => { const nx = L[k + 1]; l.show = nx ? Math.min(l.end + 0.45, nx.start) : l.end + 0.6; });
+    const LEAD = 0.25; L.forEach((l, k) => { const nx = L[k + 1]; l.from = l.start - LEAD; l.show = nx ? Math.max(l.from + 0.35, nx.start - LEAD) : l.end + 0.6; if (nx && nx.start - l.end > 2.5) l.show = Math.min(l.show, l.end + 0.8); });
     memo = { v: S.v, ref: S.words, lines: L }; return L;
   }
   const touch = () => { if (st.subs) st.subs.v = (st.subs.v || 0) + 1; };
@@ -6400,7 +6403,7 @@ const HVSubs = (() => {
   function draw(g, W, H, T, p) {
     const S = st.subs; if (!S || S.on === false || !S.words || !S.words.length || !p || !p.music) return;
     const mt = p.music.start + T; const Ls = lines();
-    const ln = Ls.find((l) => mt >= l.start - 0.05 && mt < l.show); if (!ln) { if (capture.on) capture.box = null; return; }
+    const ln = Ls.find((l) => mt >= l.from && mt < l.show); if (!ln) { if (capture.on) capture.box = null; return; }
     const mode = S.mode || 'karaoke'; const hi = S.color || '#FFD84D'; const D = S.deco || {};
     const base = Math.round(Math.min(W, H * 0.75) * 0.066 * (S.size || 1));
     const y0 = H * ({ top: 0.2, middle: 0.52, bottom: 0.8 }[S.pos || 'bottom'] || 0.8);
@@ -6410,7 +6413,7 @@ const HVSubs = (() => {
     const stroke = (t, x, y, lw) => { if (D.box === 'bar') return; g.shadowBlur = 0; g.lineWidth = lw; g.strokeStyle = 'rgba(0,0,0,.82)'; g.strokeText(t, x, y); };
     g.save(); g.textBaseline = 'middle'; g.lineJoin = 'round';
     if (mode === 'word') {
-      const w = ln.words.slice().reverse().find((x) => mt >= x.start - 0.03) || ln.words[0]; const k = ln.words.indexOf(w);
+      const w = ln.words.slice().reverse().find((x) => mt >= x.start - 0.06) || ln.words[0]; const k = ln.words.indexOf(w);
       const age = Math.max(0, mt - w.start); const pop = 1 + 0.18 * Math.exp(-age * 14);
       const fs = Math.round(base * 1.5); g.font = `900 ${fs}px 'Be Vietnam Pro', system-ui, sans-serif`; const tw = g.measureText(w.text).width;
       g.translate(W / 2, y0); g.scale(pop, pop); g.textAlign = 'center';
@@ -6423,19 +6426,19 @@ const HVSubs = (() => {
     g.font = `800 ${base}px 'Be Vietnam Pro', system-ui, sans-serif`; g.textAlign = 'left';
     const rows = wrap(g, ln.words, W * 0.86); const lh = base * (D.box ? 1.45 : 1.28); const sp = g.measureText(' ').width;
     if (capture.on) { const mw = Math.max(...rows.map((r) => r.reduce((a, x, k) => a + x.tw + (k ? sp : 0), 0))); const hh = rows.length * lh; capture.box = { x: (W - mw) / 2 - 12, y: y0 - hh / 2 - 8, w: mw + 24, h: hh + 16, ln, fs: base }; }
-    const fadeIn = Math.min(1, Math.max(0, (mt - ln.start + 0.05) / 0.12)), fadeOut = Math.min(1, Math.max(0, (ln.show - mt) / 0.12));
+    const fadeIn = Math.min(1, Math.max(0, (mt - ln.from) / 0.1)), fadeOut = Math.min(1, Math.max(0, (ln.show - mt) / 0.1));
     g.globalAlpha = Math.min(fadeIn, fadeOut); let wi = 0;
     rows.forEach((r, ri) => {
       const rw = r.reduce((a, x, k) => a + x.tw + (k ? sp : 0), 0); let x = (W - rw) / 2; const y = y0 + (ri - (rows.length - 1) / 2) * lh;
       if (D.box === 'bar') { g.save(); g.shadowBlur = 0; g.fillStyle = 'rgba(0,0,0,.58)'; rrect(g, x - base * 0.4, y - lh * 0.5, rw + base * 0.8, lh, base * 0.3); g.fill(); g.restore(); }
       r.forEach((wd) => {
-        const k = wi++; const started = mt >= wd.start - 0.02, now = started && mt < wd.end + 0.05;
-        const prog = Math.max(0, Math.min(1, (mt - wd.start) / Math.max(0.08, wd.end - wd.start)));
+        const k = wi++; const started = mt >= wd.start - 0.06, now = started && mt < wd.end + 0.05;
+        const prog = Math.max(0, Math.min(1, (mt - wd.start + 0.06) / Math.max(0.08, Math.min(0.6, wd.end - wd.start))));
         const base0 = colorOf(k), hot = D.multi ? colorOf(k) : hi;
         if (mode === 'reveal' && !started) { x += wd.tw + sp; return; }
         g.save();
         let sc = 1, al = 1, dy = 0;
-        if (mode === 'reveal') { const age = mt - wd.start; sc = 0.6 + 0.4 * Math.min(1, age / 0.12) + 0.12 * Math.exp(-age * 10); al = Math.min(1, age / 0.08); dy = (1 - Math.min(1, age / 0.15)) * base * 0.25; }
+        if (mode === 'reveal') { const age = mt - wd.start + 0.06; sc = 0.6 + 0.4 * Math.min(1, age / 0.12) + 0.12 * Math.exp(-age * 10); al = Math.min(1, age / 0.08); dy = (1 - Math.min(1, age / 0.15)) * base * 0.25; }
         else if (now && mode !== 'line') { const age = Math.max(0, mt - wd.start); sc = 1 + 0.1 * Math.exp(-age * 12); }
         g.globalAlpha *= al;
         if (sc !== 1 || dy) { g.translate(x + wd.tw / 2, y + dy); g.scale(sc, sc); g.translate(-(x + wd.tw / 2), -y); }
@@ -6475,7 +6478,18 @@ const HVSubs = (() => {
     box.append(el('div', { class: 'row' }, mSel), el('div', { class: 'lb2' }, 'Lời bài hát (để phụ đề đúng từng chữ)'), ta,
       el('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, alignBtn, el('label', { class: 'btn small' }, fin, 'Nhập .lrc / .srt'), S && S.words && S.words.length ? el('button', { class: 'btn small', onclick: () => { const blob = new Blob([toSrt()], { type: 'text/plain' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (st.musicName || 'phu-de').replace(/\.[^.]+$/, '') + '.srt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } }, 'Xuất .srt') : null),
       el('div', { class: 'lb2' }, 'Hoặc để AI tự nghe lời'), el('div', { class: 'row' }, go, S && S.words && S.words.length ? el('button', { class: 'btn small', onclick: editDialog }, 'Sửa lời') : null), bar, stat);
-    if (S && S.words && S.words.length) {
+    if (S && S.words && S.words.length && !isMobile()) box.append(el('div', { class: 'meta', style: 'margin-top:8px' }, 'Kiểu chữ, trang trí, màu, cỡ, vị trí: bấm vào phụ đề trên màn hình xem trước hoặc thanh vàng trên timeline, bảng chỉnh hiện ở cột phải.'));
+    if (S && S.words && S.words.length && isMobile()) stylePart(box, S);
+    return box;
+  }
+  function stylePanel(b) {
+    const S = st.subs; b.append(el('h4', {}, 'Phụ đề'));
+    if (!S || !S.words || !S.words.length) { b.append(el('div', { class: 'meta' }, 'Chưa có phụ đề. Tạo ở mục Chữ bên trái.')); return; }
+    b.append(el('div', { class: 'meta' }, `${lines().length} câu · bấm vào phụ đề trên màn hình để sửa chữ.`), el('div', { class: 'row', style: 'margin:6px 0' }, el('button', { class: 'btn small', onclick: editDialog }, 'Sửa lời từng câu')));
+    const box = el('div', { class: 'subsbox' }); stylePart(box, S); b.append(box);
+  }
+  function stylePart(box, S) {
+    {
       const seg = (key, opts) => el('div', { class: 'seg' }, ...opts.map(([v, t]) => el('span', { class: (S[key] || opts[0][0]) === v ? 'sel' : '', onclick: () => { S[key] = v; touch(); saveSoon(); refresh(); } }, t)));
       box.append(
         el('label', { class: 'row subon' }, el('input', { type: 'checkbox', checked: S.on !== false, onchange: (e) => { S.on = e.target.checked; saveSoon(); refresh(); } }), 'Hiện phụ đề trên video'),
@@ -6488,9 +6502,8 @@ const HVSubs = (() => {
         el('div', { class: 'lb2' }, 'Khớp nhạc (sớm / muộn)'), el('input', { type: 'range', min: -1, max: 1, step: 0.05, value: S.shift || 0, oninput: (e) => { S.shift = +e.target.value; touch(); GZ.draw(); TL.draw(); }, onchange: () => { saveSoon(); refresh(); } }),
         el('div', { class: 'row' }, el('button', { class: 'btn small', onclick: () => { st.subs = null; saveSoon(); refresh(); } }, 'Xóa phụ đề')));
     }
-    return box;
   }
-  function refresh() { try { renderTextTab(); } catch (_) {} try { TL.draw(); GZ.draw(); } catch (_) {} }
+  function refresh() { try { renderTextTab(); } catch (_) {} try { if (st.sel && st.sel.type === 'subs') renderInspector(); } catch (_) {} try { TL.draw(); GZ.draw(); } catch (_) {} }
   async function run(btn, stat, bar, model) {
     if (busy) return; const buf = st.musicBuf; if (!buf) return toast('Hãy chọn nhạc trước', true);
     // nghe đoạn nhạc đang dùng (dư 1 giây hai đầu); chưa chọn đoạn thì nghe cả bài
@@ -6579,7 +6592,7 @@ const HVSubs = (() => {
     const out = []; let pass = 0, last = null;
     const put = (j, a, b) => out.push({ start: +a.toFixed(3), end: +Math.max(a + 0.06, b).toFixed(3), text: toks[j].text, ln: toks[j].li + '#' + pass });
     const fill = (js, a, b, mode) => { if (!js.length) return; const span = Math.max(0.12 * js.length, b - a); let a2 = a, b2 = b;
-      if (mode === 'tail') b2 = Math.min(b, a + 0.42 * js.length); else if (mode === 'head') a2 = Math.max(a, b - 0.42 * js.length);
+      if (mode === 'tail' || mode === 'mid') b2 = Math.min(b, a + 0.36 * js.length); else if (mode === 'head') a2 = Math.max(a, b - 0.36 * js.length);
       if (b2 - a2 < 0.1 * js.length) { if (mode === 'head') a2 = b2 - 0.1 * js.length; else b2 = a2 + 0.1 * js.length; }
       const d = (b2 - a2) / js.length; js.forEach((j, k) => put(j, a2 + k * d, a2 + (k + 1) * d - 0.02)); void span; };
     const range = (a, b) => { const r = []; for (let q = a; q <= b; q++) r.push(q); return r; };
@@ -6693,7 +6706,7 @@ const HVSubs = (() => {
     g.fillStyle = 'rgba(255,216,77,.7)';
     for (const ln of lines()) { const x = X(ln.start), w = Math.max(3, X(ln.end) - x); rr(g, x, y + h - 6, w, 4, 2); g.fill(); }
   }
-  return { transcribe, draw, panel, lines, tl, MODELS, clean, autoRun, autoOn, capture, hit, editAt, setLineText, alignLyrics, lyricTokens, fromSrt, toSrt };
+  return { transcribe, draw, panel, stylePanel, lines, tl, MODELS, clean, autoRun, autoOn, capture, hit, editAt, setLineText, alignLyrics, lyricTokens, fromSrt, toSrt };
 })();
 window.HVSubs = HVSubs;
 
@@ -7060,7 +7073,8 @@ function renderInspector() {
   if (s && s.type === 'slot' && st.plan.slots[s.i]) return slotPanel(b, s.i);
   if (s && s.type === 'title') { const t = st.plan.titles.find((x) => x.id === s.id); if (t) return titlePanel(b, t); }
   if (s && s.type === 'music') return musicPanel(b);
-  if (s && s.type === 'trans' && st.plan.slots[s.k]) { b.append(el('h4', {}, 'Chuyển cảnh')); const g = el('div', {}); FX.transGallery(g, false, true); b.append(g); return; }
+  if (s && s.type === 'subs') return HVSubs.stylePanel(b);
+  if (s && s.type === 'trans' && st.plan.slots[s.k] && isMobile()) { b.append(el('h4', {}, 'Chuyển cảnh')); const g = el('div', {}); FX.transGallery(g, false, true); b.append(g); return; }
   if (s && s.type === 'sfx' && st.plan.sfx[s.k]) return sfxPanel(b, s.k);
   const p = st.plan, d = p.director;
   b.append(el('h4', {}, 'Tùy chỉnh', hb()), frameSection());
@@ -7129,22 +7143,16 @@ function slotPanel(b, i) {
   const p = st.plan, s = p.slots[i], c = s.clip; const sh = st.shotById[c.shotId]; const m = st.media[c.file];
   b.append(el('h4', {}, `Đoạn ${i + 1}` + (s.recipe ? ' · ' + (REC.BY[s.recipe] || {}).vi : '')), el('div', { class: 'meta' }, `${m ? m.name : ''} · ${s.dur.toFixed(2)} giây` + (sh && sh.content ? ' · ' + LABEL_VI[sh.content.top[0][0]] : '')));
   const mobileUI = isMobile();
-  // máy tính: thư viện hiệu ứng / chuyển cảnh nằm ở cột trái; cột phải chỉ tóm tắt hiệu ứng đang dùng + thuộc tính của đoạn
-  if (!mobileUI) {
-    if (st.inspTab === 'fx') st.inspTab = 'color';
-    const names = (s.effects || []).map((f) => (S.EFFECTS[f] || f).replace(/^(⚡|☁|🎨|✨|📷)\s*/u, ''));
-    const tr = s.transitionIn && s.transitionIn.type !== 'cut' ? ((FX.TBY && FX.TBY[s.transitionIn.type]) || {}).vi || (S.TRANSITIONS[s.transitionIn.type] || {}).name || s.transitionIn.type : 'Cắt thẳng';
-    const goFx = () => { libTab('fx'); }; const goTr = () => { libTab('trans'); };
-    b.append(el('div', { class: 'fxsum' },
-      el('div', { class: 'fxsr' }, el('span', { class: 'k' }, 'Hiệu ứng'), el('span', { class: 'v' }, names.length ? names.join(' · ') : 'Không'), el('button', { class: 'btn small', onclick: goFx }, 'Đổi')),
-      i > 0 ? el('div', { class: 'fxsr' }, el('span', { class: 'k' }, 'Chuyển cảnh'), el('span', { class: 'v' }, tr), el('button', { class: 'btn small', onclick: goTr }, 'Đổi')) : null));
-  }
+  // máy tính: hiệu ứng / chuyển cảnh chỉnh ở cột trái; cột phải chỉ có các công cụ không có ở cột trái
   const TABS = [['fx', 'Hiệu ứng'], ['speed', 'Tốc độ'], ['audio', 'Âm thanh'], ['frame', 'Khung hình'], ['color', 'Điều chỉnh màu'], ['clip', 'Thay ảnh / video']];
   // chỉ hiện bảng của chức năng vừa bấm ở dãy công cụ (Tốc độ, Điều chỉnh, Khung, Thay, Âm thanh); điện thoại mặc định là Hiệu ứng
   const tab = mobileUI ? (st.inspTab || 'fx') : (st.inspTab && st.inspTab !== 'fx' ? st.inspTab : null);
   const TN = Object.fromEntries(TABS); TN.speed = 'Tốc độ'; TN.audio = 'Âm thanh'; TN.clip = 'Thay ảnh / video';
   if (tab && !(mobileUI && tab === 'fx')) b.append(el('div', { class: 'insph' }, el('b', {}, TN[tab] || ''), el('button', { class: 'ib', title: 'Đóng', onclick: () => { st.inspTab = mobileUI ? 'fx' : null; renderInspector(); } }, icEl('x', 15))));
-  if (!tab) b.append(el('div', { class: 'meta', style: 'margin-top:4px' }, 'Chọn hiệu ứng ở cột trái. Tốc độ, màu, khung, thay ảnh: dùng các nút dưới khung xem.'));
+  if (!tab) {
+    const tools = [['speed', 'speed', 'Tốc độ'], ['audio', 'volume', 'Âm thanh'], ['color', 'palette', 'Điều chỉnh màu'], ['frame', 'frame', 'Khung hình'], ['clip', 'swap', 'Thay ảnh / video']].filter(([k]) => !(k === 'speed' && c.isImage && !p.manual));
+    b.append(el('div', { class: 'tooltiles' }, ...tools.map(([k, icn, n]) => el('button', { onclick: () => { st.inspTab = k; renderInspector(); } }, icEl(icn, 20), el('span', {}, n)))));
+  }
   if (tab === 'frame') {
     const u = c.user || {};
     const fit = el('select', {}, el('option', { value: '' }, 'Theo cài đặt chung'), ...Object.entries(S.FITS).map(([k, n]) => el('option', { value: k }, n))); fit.value = c.fit || ''; fit.onchange = () => commit(() => { c.fit = fit.value || undefined; });
@@ -7231,10 +7239,9 @@ function titlePanel(b, t) {
   const col = el('input', { type: 'color', value: t.color || '#ffffff' }); col.oninput = () => { t.color = col.value; live(); }; col.onchange = () => commit(() => {}, false);
   const acc = el('input', { type: 'color', value: t.accent || '#ffd43b' }); acc.oninput = () => { t.accent = acc.value; live(); }; acc.onchange = () => commit(() => {}, false);
   b.append(el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Nội dung'), tx, el('div', { style: 'height:6px' }), sub),
-    el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Kiểu chữ mẫu'), tpl),
-    animBox(t),
-    el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Kiểu chữ'), fnt, sl('Cỡ chữ', 0.3, 3, 0.05, t.scale || 1, (v) => Math.round(v * 100) + '%', (v) => { t.scale = v; live(); }, () => commit(() => {}, false)), sl('Xoay', -180, 180, 1, Math.round((t.rot || 0) * 180 / Math.PI), (v) => v + '°', (v) => { t.rot = v * Math.PI / 180; live(); }, () => commit(() => {}, false)),
+    el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Kiểu chữ'), el('div', { class: 'small muted', style: 'margin:2px 0 4px' }, 'Mẫu'), tpl, el('div', { class: 'small muted', style: 'margin:8px 0 4px' }, 'Phông chữ'), fnt, sl('Cỡ chữ', 0.3, 3, 0.05, t.scale || 1, (v) => Math.round(v * 100) + '%', (v) => { t.scale = v; live(); }, () => commit(() => {}, false)), sl('Xoay', -180, 180, 1, Math.round((t.rot || 0) * 180 / Math.PI), (v) => v + '°', (v) => { t.rot = v * Math.PI / 180; live(); }, () => commit(() => {}, false)),
       el('div', { class: 'row', style: 'margin-top:6px' }, el('span', { class: 'small muted' }, 'Màu chữ'), col, el('span', { class: 'small muted' }, 'Màu nhấn'), acc)),
+    animBox(t),
     el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Vị trí'), chips([['top', 'Trên'], ['center', 'Giữa'], ['bottom', 'Dưới']], !t.dx && !t.dy ? t.pos || 'center' : '', (k) => commit(() => { t.pos = k; t.dx = 0; t.dy = 0; }, false))),
     el('div', { class: 'grp' }, sl('Bắt đầu', 0, Math.max(0.1, TT - 0.4), 0.05, t.start, (v) => v.toFixed(2) + 's', (v) => { t.start = Math.min(v, TT - t.dur); live(); }, () => commit(() => {}, false)), sl('Độ dài', 0.4, Math.max(0.5, TT), 0.05, t.dur, (v) => v.toFixed(2) + 's', (v) => { t.dur = Math.min(v, TT - t.start); live(); }, () => commit(() => {}, false))),
     el('div', { class: 'grp row' }, el('button', { class: 'btn small', onclick: () => { PLAY.seek(t.start); togglePlay(true); } }, '▶ Xem'), el('button', { class: 'btn small', onclick: () => { const c = JSON.parse(JSON.stringify(t)); c.id = 't' + uid(); c.start = Math.min(TT - c.dur, t.start + t.dur); commit(() => { p.titles.push(c); }, false); select({ type: 'title', id: c.id }); } }, 'Nhân bản'), el('button', { class: 'btn small', onclick: () => delTitle(t.id) }, '🗑 Xóa'), el('button', { class: 'btn small', onclick: () => select(null) }, '← Chung')));
