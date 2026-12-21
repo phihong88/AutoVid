@@ -124,6 +124,19 @@ textarea.tt { width: 100%; min-height: 60px; resize: vertical; }
 .cur { background: var(--panel2); border-radius: 10px; padding: 10px; margin-bottom: 10px; } .cur b { display: block; }
 #modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 50; }
 #modal.on { display: flex; } #modal .box { background: var(--panel); border: 1px solid var(--line2); border-radius: 14px; padding: 18px; width: min(460px, 94vw); max-height: 90vh; overflow: auto; }
+
+#modal .box.rcp { width: min(680px, 96vw); max-height: 88vh; display: flex; flex-direction: column; padding: 16px 16px 12px; }
+.rcp .rsum { line-height: 1.45; margin: 2px 0 10px; color: var(--text2); } .rcp .rsum b { color: var(--accent); }
+.rcp .rbody { overflow: auto; flex: 1; margin: 0 -6px; padding: 0 6px 6px; -webkit-overflow-scrolling: touch; }
+.rcp .rh { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 7px; } .rcp .rh b { font-size: 13px; letter-spacing: .02em; } .rcp .rh small { color: var(--text3); font-size: 11.5px; }
+.rcp .rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.rcp .rcard { position: relative; text-align: left; background: var(--panel2); border: 1px solid var(--line2); border-radius: 11px; padding: 10px 11px 10px; color: var(--text); cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-height: 74px; font: inherit; transition: border-color .15s, background .15s; }
+.rcp .rcard b { font-size: 13.5px; font-weight: 600; padding-right: 20px; }
+.rcp .rcard span { font-size: 11.5px; line-height: 1.35; color: var(--text2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rcp .rcard.on { border-color: var(--accent); background: var(--accent-d); } .rcp .rcard.on span { color: var(--text); opacity: .85; }
+.rcp .rn { position: absolute; top: 8px; right: 8px; width: 19px; height: 19px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 11px/19px system-ui; text-align: center; font-style: normal; }
+.rcp .rfoot { display: flex; gap: 8px; justify-content: flex-end; padding-top: 10px; margin-top: 6px; border-top: 1px solid var(--line); }
+@media (max-width: 820px) { .rcp .rgrid { grid-template-columns: repeat(2, 1fr); } .rcp .rfoot .btn { flex: 1; } }
 #modal h3 { margin: 0 0 12px; display: flex; justify-content: space-between; } #modal h3 span { cursor: pointer; color: var(--text2); }
 .toast { position: fixed; left: 50%; top: 112px; transform: translateX(-50%) translateY(-10px); background: #222225; border: 1px solid var(--line2); border-radius: 10px; padding: 9px 16px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 60; max-width: 90vw; text-align: center; }
 .toast.on { opacity: 1; transform: translateX(-50%); } .toast.bad { border-color: var(--bad); color: #ffc1c1; }
@@ -605,12 +618,16 @@ const RECIPES = [
   R('slicebeat', 'Ghép mảnh', { desc: 'Mỗi nhát nhạc hiện thêm một mảnh ảnh (dải dọc, dải ngang, 9 ô) đến khi ghép đủ, nền mờ tối', pattern: [4], calm: 1, trans: ['cut', 'flash'], trProb: 0.2, trDur: 0.15, packs: [['slice-v'], ['slice-h'], ['slice-9'], ['slice-alt', 'hit-zoom']], order: 'alt', photo: true, lut: 'cinema', title: 'kinetic', kw: ['ghep manh', 'cat 9 anh', 'cat manh', 'slice'] }),
 ];
 const BY = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
+// phong cách trùng lặp / na ná nhau: ẩn khỏi bảng chọn và chế độ Auto (vẫn dùng được nếu nhắc tên trong ý tưởng hoặc dự án cũ)
+const HIDDEN = new Set(['flash', 'tilt', 'shakergb', 'swingbeat', 'swayjerk', 'flashspin', 'burst', 'slices', 'stripscroll', 'rampcolor', 'neonhue', 'glowpop', 'shutterbeat', 'tilewall', 'rgbnight', 'duoflash', 'heart', 'ghostring', 'orbitdream', 'pullback', 'diagdrift', 'moodycine', 'gallery', 'pastel', 'ink', 'luxury']);
+const GROUP = { beatflash: 'beat', velocity: 'beat', bounce: 'beat', spinbeat: 'beat', zoom3d: 'beat', radialburst: 'beat', ghostbeat: 'tiktok', leakbeat: 'tiktok', sliceglitch: 'tiktok', slicebeat: 'tiktok', cardhop: 'tiktok', grid: 'tiktok', kaleido: 'tiktok', neon: 'color', prism: 'color', club: 'color', bwpop: 'color', filterpop: 'color', glitch: 'color', cinebeat: 'color', filmroll: 'soft', cinema: 'soft', framed: 'soft', sunny: 'soft', vhs: 'soft', liquid: 'soft', memories: 'soft', stackblend: 'slide', elegant: 'slide', dreamy: 'slide' };
+const VISIBLE = () => RECIPES.filter((r) => !HIDDEN.has(r.id));
 
 // Chọn công thức: theo yêu cầu, theo phong cách, ưu tiên mẫu hợp ảnh tĩnh khi phần lớn là ảnh, tránh mẫu vừa dùng.
 function pick({ id, style, photoRatio = 0, avoid = [], rand = Math.random }) {
   if (id && BY[id]) return BY[id];
-  let cands = RECIPES.filter((r) => !r.manual).filter((r) => (style === 'chill' ? r.style === 'chill' : style === 'energetic' ? r.style === 'energetic' : true));
-  if (!cands.length) cands = RECIPES.filter((r) => !r.manual);
+  let cands = VISIBLE().filter((r) => !r.manual).filter((r) => (style === 'chill' ? r.style === 'chill' : style === 'energetic' ? r.style === 'energetic' : true));
+  if (!cands.length) cands = VISIBLE().filter((r) => !r.manual);
   const fresh = cands.filter((r) => !avoid.includes(r.id));
   if (fresh.length) cands = fresh;
   const w = cands.map((r) => (r.photo ? 1 + 2 * photoRatio : 1));
@@ -622,7 +639,7 @@ function pick({ id, style, photoRatio = 0, avoid = [], rand = Math.random }) {
 // Bạn phối cho công thức chính: một mẫu êm cho đoạn nhẹ, một mẫu sôi động khác cho điệp khúc lặp lại
 function partners(main, { avoid = [], rand = Math.random } = {}) {
   const pickFrom = (arr) => { const f = arr.filter((r) => !avoid.includes(r.id)); const a2 = f.length ? f : arr; return a2[Math.floor(rand() * a2.length)]; };
-  const others = RECIPES.filter((r) => r.id !== main.id && !r.manual);
+  const others = VISIBLE().filter((r) => r.id !== main.id && !r.manual);
   const calm = pickFrom(others.filter((r) => r.style === 'chill'));
   const alt = pickFrom(others.filter((r) => r.style === main.style && r.id !== (calm && calm.id)));
   if (main.slideshow) { const ss = others.filter((r) => r.slideshow); return { calm: main, peak: pickFrom(ss) || main, alt: pickFrom(ss.filter((r) => r.id !== main.id)) || main }; }
@@ -651,7 +668,7 @@ function hintsFromText(foldedText) {
   }
   return out;
 }
-function list() { return RECIPES.map((r) => ({ id: r.id, vi: r.vi, desc: r.desc, style: r.style, photo: r.photo, slideshow: !!r.slideshow })); }
+function list() { return VISIBLE().map((r) => ({ id: r.id, vi: r.vi, desc: r.desc, style: r.style, photo: r.photo, slideshow: !!r.slideshow, grp: GROUP[r.id] || (r.style === 'chill' ? 'soft' : 'color') })); }
 
 module.exports = { RECIPES, BY, pick, fromText, fromTextAll, hintsFromText, list, partners };
 
@@ -1334,7 +1351,11 @@ function applyRecipe(slots, music, recipe0, rand, opts, recipeFor) {
   slots.forEach((s, k) => {
     if (k === 0) return;
     const prev = slots[k - 1]; const recipe = rOf(s);
-    const pickT = () => recipe.trans[Math.floor(rand() * recipe.trans.length)];
+    const pool = trPool(recipe); const pickT = () => {
+      const recent = [slots[k - 1], slots[k - 2]].map((x) => x && x.transitionIn && x.transitionIn.type);
+      const fresh = pool.filter((t) => !recent.includes(t)); const a = fresh.length ? fresh : pool;
+      return a[Math.floor(rand() * a.length)];
+    };
     if (recipe.trProb && rand() < recipe.trProb) {
       const dur = Math.min(recipe.trDur, s.dur * 0.45, prev.dur * 0.45);
       s.transitionIn = dur >= 0.12 ? { type: pickT(), dur: +dur.toFixed(3) } : { type: 'cut', dur: 0 };
@@ -1402,6 +1423,34 @@ const FX_CUTHIT = new Set(['hit-slice', 'hit-flip', 'hit-flash', 'hit-negate', '
 const TR_SOFT = ['blur-dissolve', 'dissolve', 'overlay-fade', 'soft-push', 'smoke', 'half-blend', 'light-leak', 'clear-in', 'mix'];
 const TR_QUICK = new Set(['flash', 'flash-zoom', 'zoom-blur', 'whip-blur-left', 'whip-blur-right', 'whip-blur-up', 'rgb-split', 'glitch', 'light']);
 const fxClass = (f) => FX_GENTLE.has(f) ? 0 : FX_LIGHT.has(f) ? 1 : FX_SIGN.has(f) ? 3 : 2;
+// chuyển cảnh cùng "tính cách" với phong cách (êm / nhanh) để không lặp một kiểu mãi
+function trPool(r) {
+  const base = r.trans || ['cut'];
+  if (base.every((t) => TR_SOFT.includes(t))) return [...new Set([...base, ...TR_SOFT.filter((t) => t !== 'smoke')])];
+  const QK = ['flash', 'flash-zoom', 'zoom-blur', 'whip-blur-left', 'whip-blur-right', 'whip-blur-up', 'rgb-split', 'glitch', 'pixelize', 'zoom-out-in', 'spin-left', 'spin-right', 'dip-black'];
+  if (base.some((t) => t !== 'cut') && base.every((t) => t === 'cut' || QK.includes(t))) return [...new Set([...base, 'flash', 'zoom-blur', 'whip-blur-left', 'whip-blur-right', 'rgb-split'])];
+  return base;
+}
+const DV_MOTION = ['kb-in', 'kb-out', 'drift', 'drift-diag', 'breathe', 'sway', 'pull-back', 'pan-film'];
+const DV_ACCENT = ['glow', 'vignette', 'grain', 'cs-warmcool', 'sharpen'];
+// ô liền kề không được trùng bộ hiệu ứng: đổi kiểu chuyển động (và điểm nhấn nhẹ ở phong cách êm) cho khác ô trước
+function diversify(slots, rand, rOf) {
+  const sig = (s) => (s.effects || []).slice().sort().join(',');
+  const motionOf = (s) => (s.effects || []).filter((f) => DV_MOTION.includes(f))[0] || '';
+  const recent = [];
+  slots.forEach((s, k) => {
+    const m0 = motionOf(s); if (m0) recent.push(m0);
+    if (k === 0 || s.lockFx || (s.velocity && s.velocity.kind === 'freeze')) return;
+    const prev = slots[k - 1]; if (sig(s) !== sig(prev) && m0 !== motionOf(prev)) return;
+    const r = rOf ? rOf(s) : null; const chill = r && r.style === 'chill';
+    const last = recent.slice(-3); const cands = DV_MOTION.filter((f) => !last.includes(f) && !(f === 'pan-film' && !s.clip.isImage));
+    if (!cands.length) return;
+    const nm = cands[Math.floor(rand() * cands.length)];
+    s.effects = (s.effects || []).filter((f) => !DV_MOTION.includes(f) && f !== 'punch').concat(nm);
+    recent[recent.length - 1] = nm; if (!m0) recent.push(nm);
+    if (chill && sig(s) === sig(prev)) { const a = DV_ACCENT.filter((f) => !(s.effects || []).includes(f) && !(prev.effects || []).includes(f)); if (a.length) s.effects.push(a[Math.floor(rand() * a.length)]); }
+  });
+}
 function harmonize(slots, music, opts, rand, recipeFor, shotsById, pools) {
   if (!slots.length) return;
   const period = music.beatPeriod || 0.5;
@@ -1598,6 +1647,7 @@ function build(music, shots, opts = {}) {
   if (opts.effectAmount !== 0 && pools.st !== 'chill' && (dir.trend || pools.st === 'energetic' || platform.hook)) planTrendFx(slots, music, platform, pools, rand, dir);
   if (recipe) applyRecipe(slots, music, recipe, rand, opts, recipeFor);
   if (opts.harmonize !== false) harmonize(slots, music, opts, rand, recipeFor || (recipe ? () => recipe : null), Object.fromEntries(shots.map((x) => [x.id, x])), pools);
+  if (opts.effectAmount !== 0 && opts.diversify !== false) diversify(slots, rand, recipeFor || (recipe ? () => recipe : null));
   slots.forEach((s) => { if (s.velocity) s.effects = s.effects.filter((f) => f !== 'slowmo'); });
   slots.forEach((s) => { s.audio = { orig: opts.origAudio && s.clip.hasAudio && !s.velocity ? opts.origAudio : 0, music: 1 }; });
   const sfx = planSfx(slots, music, win, opts);
@@ -5525,18 +5575,27 @@ function syncPicks() {
   if (rp && st.recipes && st.recipes.length) { const R = REC.list(); $('.pv', rp).textContent = st.recipes.map((id) => (R.find((r) => r.id === id) || {}).vi || id).join(' + '); }
 }
 function recipeDialog() {
-  const R = REC.list(); let sel = (st.recipes && st.recipes.length ? st.recipes : st.recipe && st.recipe !== 'auto' ? [st.recipe] : []).slice();
-  const box = el('div', { class: 'box', style: 'max-width:520px;max-height:84vh;overflow:auto' });
+  const R = REC.list(); let sel = (st.recipes && st.recipes.length ? st.recipes : st.recipe && st.recipe !== 'auto' ? [st.recipe] : []).filter((id) => R.some((r) => r.id === id));
+  const GRP = [['beat', 'Giật theo nhạc', 'Cắt từng phách, nảy zoom, rung'], ['tiktok', 'Trend TikTok', 'Bóng mờ, ghép mảnh, thẻ ảnh, kính vạn hoa'], ['color', 'Màu & ánh sáng', 'Neon, glitch, đổi màu, điện ảnh'], ['soft', 'Nhẹ nhàng', 'Trôi chậm, lướt phim, ấm áp'], ['slide', 'Trình chiếu ảnh', 'Chậm rãi, hòa tan mềm']];
+  const box = el('div', { class: 'box rcp' });
   const draw = () => {
+    const keep = box.querySelector('.rbody') ? box.querySelector('.rbody').scrollTop : 0;
     box.innerHTML = '';
-    const chip = (r) => { const i = sel.indexOf(r.id); return el('button', { class: 'btn small' + (i >= 0 ? ' primary' : ''), title: r.desc, style: 'margin:3px', onclick: () => { if (i >= 0) sel.splice(i, 1); else sel.push(r.id); draw(); } }, (i >= 0 ? (i + 1) + '. ' : '') + r.vi); };
-    const grp = (t, arr) => el('div', { style: 'margin-top:8px' }, el('div', { class: 'lb' }, t), el('div', { style: 'display:flex;flex-wrap:wrap' }, ...arr.map(chip)));
+    const card = (r) => {
+      const i = sel.indexOf(r.id);
+      return el('button', { class: 'rcard' + (i >= 0 ? ' on' : ''), title: r.desc, onclick: () => { if (i >= 0) sel.splice(i, 1); else sel.push(r.id); draw(); } },
+        i >= 0 ? el('i', { class: 'rn' }, String(i + 1)) : null, el('b', {}, r.vi), el('span', {}, r.desc));
+    };
+    const grp = ([g, t, sub]) => { const arr = R.filter((r) => r.grp === g); return arr.length ? el('section', {}, el('div', { class: 'rh' }, el('b', {}, t), el('small', {}, sub)), el('div', { class: 'rgrid' }, ...arr.map(card))) : null; };
+    const names = sel.map((id) => (R.find((r) => r.id === id) || {}).vi).filter(Boolean);
     box.append(el('h3', {}, 'Phong cách dựng', el('span', { onclick: () => modal(null) }, '✕')),
-      el('div', { class: 'meta' }, sel.length ? 'Đã chọn ' + sel.length + ' phong cách: ' + sel.map((id) => (R.find((r) => r.id === id) || {}).vi).join(' + ') + ' — AI phối các kiểu này theo từng đoạn nhạc (êm → nhẹ nhàng, cao trào → sôi động, luân phiên theo ô nhịp).' : 'Auto: AI tự chọn và phối. Hoặc chọn bao nhiêu phong cách tùy ý để kết hợp trong cùng một video.'),
-      grp('Sôi động · giật theo nhạc', R.filter((r) => r.style !== 'chill')), grp('Trình chiếu ảnh', R.filter((r) => r.slideshow)), grp('Nhẹ nhàng', R.filter((r) => r.style === 'chill' && !r.slideshow)),
-      el('div', { class: 'row', style: 'margin-top:12px;gap:8px' },
-        el('button', { class: 'btn primary', onclick: () => { st.recipes = sel.slice(); st.recipe = sel[0] || 'auto'; $('#selRecipe').value = st.recipe; syncPicks(); modal(null); saveSoon(); if (st.plan) build(false); } }, 'Áp dụng'),
-        el('button', { class: 'btn', onclick: () => { sel = R.map((r) => r.id); draw(); } }, 'Chọn tất cả'), el('button', { class: 'btn', onclick: () => { sel = []; draw(); } }, 'Auto'), el('button', { class: 'btn', onclick: () => modal(null) }, 'Hủy')));
+      el('div', { class: 'meta rsum' }, names.length ? [el('b', {}, names.length + ' phong cách: '), names.join(' + ')] : 'Chưa chọn: Auto sẽ tự phối nhiều phong cách theo nhạc. Chạm để chọn một hoặc nhiều phong cách, AI sẽ luân phiên chúng theo từng đoạn nhạc.'),
+      el('div', { class: 'rbody' }, ...GRP.map(grp)),
+      el('div', { class: 'rfoot' },
+        el('button', { class: 'btn', onclick: () => { sel = []; draw(); } }, 'Auto'),
+        el('button', { class: 'btn', onclick: () => modal(null) }, 'Hủy'),
+        el('button', { class: 'btn primary', onclick: () => { st.recipes = sel.slice(); st.recipe = sel[0] || 'auto'; $('#selRecipe').value = st.recipe; syncPicks(); modal(null); saveSoon(); if (st.plan) build(false); } }, sel.length ? `Áp dụng (${sel.length})` : 'Áp dụng Auto')));
+    const nb = box.querySelector('.rbody'); if (nb) nb.scrollTop = keep;
   };
   draw(); modal(box);
 }
