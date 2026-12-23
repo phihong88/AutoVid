@@ -1625,7 +1625,7 @@ function trPool(r) {
   if (base.some((t) => t !== 'cut') && base.every((t) => t === 'cut' || QK.includes(t))) return [...new Set([...base, 'flash', 'zoom-blur', 'whip-blur-left', 'whip-blur-right', 'rgb-split'])];
   return base;
 }
-const DV_MOTION = ['kb-in', 'kb-out', 'drift', 'drift-diag', 'breathe', 'sway', 'pull-back', 'pan-film'];
+const DV_MOTION = ['kb-in', 'kb-out', 'drift', 'drift-diag', 'breathe', 'sway', 'pull-back', 'pan-film', 'orbit', 'swing'];
 const DV_ACCENT = ['glow', 'vignette', 'grain', 'cs-warmcool', 'sharpen'];
 // ô liền kề không được trùng bộ hiệu ứng: đổi kiểu chuyển động (và điểm nhấn nhẹ ở phong cách êm) cho khác ô trước
 function diversify(slots, rand, rOf) {
@@ -1855,12 +1855,14 @@ function build(music, shots, opts = {}) {
   planEffects(slots, music, platform, theme, opts, rand, pools);
   if (opts.effectAmount !== 0 && pools.st !== 'chill' && (dir.trend || pools.st === 'energetic' || platform.hook)) planTrendFx(slots, music, platform, pools, rand, dir);
   if (recipe) applyRecipe(slots, music, recipe, rand, opts, recipeFor);
+  const freeMode = opts.freeCompose !== false && opts.effectAmount !== 0;
+  if (freeMode) freeCompose(slots, rand, recipeFor || (recipe ? () => recipe : null), Object.fromEntries(shots.map((x) => [x.id, x])));
   // đoạn video: Auto không thêm hiệu ứng (giữ nguyên nội dung), chỉ dùng chuyển cảnh; người dựng tự thêm nếu muốn
   const vidClean = () => slots.forEach((s) => { if (!s.clip.isImage && !s.lockFx) { s.effects = []; s.hits = []; } });
   vidClean();
   if (opts.harmonize !== false) harmonize(slots, music, opts, rand, recipeFor || (recipe ? () => recipe : null), Object.fromEntries(shots.map((x) => [x.id, x])), pools);
   if (opts.effectAmount !== 0 && opts.diversify !== false) diversify(slots, rand, recipeFor || (recipe ? () => recipe : null));
-  if (opts.unify !== false) unifyFx(slots);
+  if (freeMode) freeTransitions(slots, music, rand); else if (opts.unify !== false) unifyFx(slots);
   vidClean();
   slots.forEach((s) => { if (s.velocity) s.effects = s.effects.filter((f) => f !== 'slowmo'); });
   slots.forEach((s) => { s.audio = { orig: opts.origAudio && s.clip.hasAudio && !s.velocity ? opts.origAudio : 0, music: 1 }; });
@@ -1875,6 +1877,78 @@ function build(music, shots, opts = {}) {
     output: out, music: { file: opts.musicFile, start: +win.start.toFixed(3), end: +win.end.toFixed(3), fadeIn: win.fadeIn, fadeOut: win.fadeOut, bpm: music.bpm },
     slots, sfx,
   };
+}
+
+// ---------- Phối hiệu ứng tự do theo nhạc (không gò theo bộ "phong cách") ----------
+// Mỗi cảnh ghép: 1 chuyển động nền + nhát nhạc nhẹ (đoạn vừa/cao trào) + nhát cắt mạnh (cao trào, có nhát nhạc) + đôi khi 1 hiệu ứng điểm nhấn (đầu đoạn nhạc / cao trào).
+// Chọn từ toàn bộ kho hiệu ứng, ưu tiên kiểu chưa dùng / ít dùng, không lặp trong vài cảnh gần nhau; thể loại & ý tưởng chỉ làm nghiêng tỉ lệ chứ không khóa.
+const FC_MOVE = ['kb-in', 'kb-out', 'drift', 'drift-diag', 'pull-back', 'pan-film', 'orbit', 'sway', 'breathe', 'swing'];
+const FC_LIGHT = ['hit-zoom', 'hit-zoomout', 'hit-glow', 'heartbeat', 'zoom-bounce', 'punch', 'pulse', 'hit-leak', 'hit-blink'];
+const FC_CUT = ['hit-flash', 'hit-shake', 'hit-rgb', 'hit-flip', 'hit-rotate', 'hit-bw', 'hit-blur', 'hit-slice', 'strobe', 'beat-flash', 'duo-flash', 'glitch', 'light-blocks', 'cut-spin', 'rgb-beat', 'shutter', 'chroma', 'radial-blur'];
+const FC_SIGN = ['collage4', 'grid3', 'mirror2', 'tile-wall', 'card-hop', 'slice-v', 'slice-h', 'slice-9', 'slice-alt', 'zoom3d', 'kaleido', 'swirl-in', 'hit-ghost', 'hit-ghost2'];
+const FC_CALMSIGN = ['polaroid', 'frame-in', 'blur-bg', 'glow'];
+const FC_COLOR = ['cs-hue', 'cs-cycle', 'cs-sweep', 'cs-bw2color', 'cs-warmcool', 'ramp', 'bw'];
+function freeCompose(slots, rand, recipeFor, shotsById) {
+  const used = {}, hist = [];
+  const lvl = (s) => { const sec = s.section, e = s.energy || 0; if (sec === 'drop' || sec === 'chorus') return e >= 0.45 ? 2 : 1; if (sec === 'build') return 1; if (sec === 'verse') return e >= 0.62 ? 1 : 0; return 0; };
+  const pickW = (pool, k, flavor, avoid, recentN, cap) => {
+    const recent = new Set(hist.slice(-recentN).flat()); let tot = 0; const W = [];
+    for (const f of pool) { if (avoid.has(f) || (cap && (used[f] || 0) >= cap)) continue; let w = 1 / (1 + 1.6 * (used[f] || 0)); if (recent.has(f)) w *= 0.04; if (flavor.has(f)) w *= 2.2; W.push([f, w]); tot += w; }
+    if (!W.length) return null; let r = rand() * tot; for (const [f, w] of W) { r -= w; if (r <= 0) return f; } return W[W.length - 1][0];
+  };
+  let lastSign = -9, colorN = 0;
+  slots.forEach((s, k) => {
+    if (s.lockFx || !s.clip.isImage) { hist.push([]); return; }
+    const L = lvl(s); const rec = recipeFor ? recipeFor(s) : null;
+    const flavor = new Set(rec && rec.packs ? rec.packs.flat() : []);
+    const sh = (shotsById && shotsById[s.clip.shotId]) || {}; const portrait = !!(sh.faceU || sh.face);
+    const avoid = new Set(portrait ? [...FX_WARP] : []); if (sh.faceU && sh.faceU.n >= 3) { avoid.add('hit-zoom'); avoid.add('punch'); }
+    const nh = (s.hits || []).length; const out = [];
+    const keep = (s.effects || []).filter((f) => ['freeze-zoom', 'grain', 'vignette', 'slowmo', 'fast'].includes(f) || (f === 'hit-flash' && s.velocity && s.velocity.kind === 'freeze'));
+    // điểm nhấn: đầu đoạn nhạc, cao trào (thưa), không quá gần điểm nhấn trước
+    const signP = s.sectionStart ? 0.6 : L === 2 ? 0.3 : L === 1 ? 0.16 : 0.08;
+    let sign = null;
+    if (k - lastSign >= 2 && rand() < signP) { sign = pickW(L === 0 ? FC_CALMSIGN.concat(['zoom3d', 'hit-ghost']) : FC_SIGN.concat(FC_CALMSIGN.slice(0, 2)), k, flavor, avoid, 6, 2); if (sign) lastSign = k; }
+    if (!sign || !FX_SIGN.has(sign) || sign === 'hit-ghost' || sign === 'hit-ghost2' || sign === 'zoom3d') { const m = pickW(FC_MOVE, k, flavor, avoid, 2, 0); if (m) out.push(m); }
+    if (sign) out.push(sign);
+    if (L >= 1 && nh) { const l = pickW(FC_LIGHT, k, flavor, avoid, 2, 0); if (l) out.push(l); }
+    if (L === 2 && nh >= 2 && rand() < 0.65) { const c = pickW(FC_CUT, k, flavor, avoid, 3, 3); if (c) out.push(c); }
+    else if (L === 1 && nh && (s.downbeat || s.sectionStart) && rand() < 0.3) { const c = pickW(FC_CUT, k, flavor, avoid, 3, 3); if (c) out.push(c); }
+    if (s.sectionStart && L >= 1 && colorN < 2 && rand() < 0.3) { const c = pickW(FC_COLOR, k, flavor, avoid, 8, 1); if (c) { out.push(c); colorN++; } }
+    const fin = [...new Set(out.concat(keep))]; fin.forEach((f) => (used[f] = (used[f] || 0) + 1)); hist.push(fin);
+    s.effects = fin;
+  });
+}
+// Chuyển cảnh: giữ chỗ đặt & độ dài đã tính theo nhạc, chọn kiểu từ toàn bộ kho theo mức năng lượng, không lặp gần nhau, mỗi kiểu tối đa 2 lần
+const FT_SOFT = ['dissolve', 'blur-dissolve', 'soft-push', 'smoke', 'half-blend', 'light-leak', 'mix', 'fade-slow', 'ink', 'page', 'film-burn', 'ripple-memory', 'wave-wash', 'split-smooth', 'smooth-left', 'smooth-up', 'circle-open', 'smoke-portal', 'blur-zoom-out', 'ghost-shift'];
+const FT_MID = ['slide-left', 'slide-up', 'zoomin', 'circle-close', 'wipe-left', 'slice', 'zoom-out-in', 'merge-push', 'spin-left', 'spin-right', 'stretch', 'squeeze', 'diagonal', 'slice-zoom', 'blinds', 'strips-in', 'strips-h', 'diamond', 'tilt-panels', 'pieces-in', 'slice-diag', 'mosaic', 'vert-open', 'paint'];
+const FT_HARD = ['flash', 'flash-zoom', 'zoom-blur', 'zoom-spin', 'whip-blur-left', 'whip-blur-right', 'whip-blur-up', 'rgb-split', 'glitch', 'scan-glitch', 'chevron-flash', 'neon-cards', 'shatter', 'rainbow-shift', 'pixelize'];
+function freeTransitions(slots, music, rand) {
+  const period = music.beatPeriod || 0.5; const used = {}, last = [];
+  const BGX = new Set(['grain', 'vignette', 'freeze-zoom', 'slowmo', 'fast', 'sharpen']); // tối đa 3 hiệu ứng chính mỗi cảnh cho khỏi rối
+  slots.forEach((s) => { if (s.lockFx || !s.effects) return; const m = s.effects.filter((f) => !BGX.has(f)); if (m.length > 3) { const drop = new Set(m.filter((f) => FC_COLOR.includes(f)).concat(m.filter((f) => FC_LIGHT.includes(f))).slice(0, m.length - 3)); s.effects = s.effects.filter((f) => !drop.has(f)); } });
+  const ok = (t) => S.TRANSITIONS[t];
+  // rải chuyển cảnh đều cả video: không để quá 4 lần cắt cứng liền nhau (ưu tiên chỗ phách mạnh), cao trào vẫn chủ yếu cắt theo nhịp
+  let run = 0;
+  slots.forEach((s, k) => {
+    if (!k) return; const tr = s.transitionIn;
+    if (tr && tr.type !== 'cut') { run = 0; return; }
+    run++; const prev = slots[k - 1];
+    if (!s.transLock && run >= 4 && (s.downbeat || run >= 6) && s.dur >= 0.45 && prev.dur >= 0.45 && !(s.effects || []).some((f) => FX_SIGN.has(f) && !['zoom3d', 'hit-ghost', 'hit-ghost2'].includes(f))) { s.transitionIn = { type: '_pick', dur: 0 }; run = 0; }
+  });
+  slots.forEach((s, k) => {
+    const tr = s.transitionIn; if (!k || !tr || tr.type === 'cut' || s.transLock) return;
+    const e = s.energy || 0; const peak = (s.section === 'drop' || s.section === 'chorus') && e >= 0.45; const calm = ['intro', 'bridge', 'outro'].includes(s.section) || e < 0.35;
+    const pool = (s.sectionStart && peak ? FT_HARD : peak ? FT_HARD.concat(FT_MID) : calm ? FT_SOFT : FT_MID.concat(FT_SOFT.slice(0, 10))).filter(ok);
+    const W = pool.filter((t) => !last.slice(-4).includes(t) && (used[t] || 0) < 2); const P2 = W.length ? W : pool.filter((t) => !last.slice(-2).includes(t));
+    if (!P2.length) { if (tr.type === '_pick') s.transitionIn = { type: 'cut', dur: 0 }; return; } const type = P2[Math.floor(rand() * P2.length)];
+    const def = S.TRANSITIONS[type] || {}; const prev = slots[k - 1];
+    let dur = TR_QUICK.has(type) ? period * 0.5 : calm ? period * 1.2 : period * 0.8;
+    if (def.in || def.out || def.overlay || def.expr) dur = Math.max(dur, TR_QUICK.has(type) ? 0.22 : 0.36);
+    dur = Math.min(D.clamp(dur, 0.16, 1.1), prev.dur * 0.5, s.dur * 0.5); if (dur < 0.14) { if (tr.type === '_pick') s.transitionIn = { type: 'cut', dur: 0 }; return; }
+    s.transitionIn = { type, dur: +dur.toFixed(3) }; used[type] = (used[type] || 0) + 1; last.push(type);
+    if (!TR_QUICK.has(type)) s.effects = (s.effects || []).filter((f) => !FX_CUTHIT.has(f) || (s.velocity && s.velocity.kind === 'freeze' && f === 'hit-flash'));
+  });
 }
 
 // ---------- Đồng bộ hiệu ứng cả video: ít kiểu, lặp lại có chủ đích, mỗi cảnh tối đa 2 hiệu ứng ----------
@@ -5611,7 +5685,7 @@ const FX = (() => {
   }
   function transTile(x, sel, compact) {
     const cv = el('canvas', { width: R.w, height: R.h });
-    const tile = el('div', { class: 'fxt' + (sel ? ' sel' : ''), onclick: () => chooseTrans(x.id, false) }, el('div', { class: 'cv' }, cv, x.id === 'cut' ? el('div', { class: 'nx' }, icEl('x', 24)) : null), el('div', { class: 'lb2' }, x.vi));
+    const tile = el('div', { class: 'fxt' + (sel ? ' sel' : ''), onclick: () => chooseTrans(x.id, false) }, el('div', { class: 'cv' }, cv, x.id === 'cut' ? el('div', { class: 'nx' }, icEl('x', 24)) : null, sel && x.id !== 'cut' ? el('span', { class: 'chk' }, '✓') : null), el('div', { class: 'lb2' }, x.vi));
     tile.dataset.p = 'tr:' + x.id; tile._cv = cv; tile._g = cv.getContext('2d'); R.tiles.add(tile); R.io.observe(tile); return tile;
   }
   let tcat = 'trend';
@@ -5639,7 +5713,16 @@ const FX = (() => {
   function curPreset(i, target) {
     const all = arr(st.fxAll) || [];
     if (!st.plan || target === 'all') return all;
-    const s = i != null ? st.plan.slots[i] : null; return s && s.lockFx ? (s.presets || (s.preset ? [s.preset] : [])) : [];
+    const s = i != null ? st.plan.slots[i] : null; if (!s) return []; if (s.lockFx) return s.presets || (s.preset ? [s.preset] : []);
+    return aiPresets(s);
+  }
+  // hiệu ứng AI đã áp → các ô mẫu tương ứng (ưu tiên mẫu phủ nhiều hiệu ứng nhất, không chọn mẫu có hiệu ứng mà đoạn không có)
+  function aiPresets(s) {
+    const ef = new Set((s.effects || []).filter((f) => !['grain', 'vignette', 'slowmo', 'fast', 'sharpen'].includes(f))); if (!ef.size) return [];
+    const cands = PRESETS.filter((p) => p.fx && p.fx.length && p.fx.every((f) => ef.has(f))).sort((a, b) => b.fx.length - a.fx.length);
+    const left = new Set(ef), out = [];
+    for (const p of cands) { if (p.fx.some((f) => left.has(f))) { out.push(p.id); p.fx.forEach((f) => left.delete(f)); } if (!left.size) break; }
+    return out;
   }
   let stripCat = 'beat';
   function headRow(target, i, compact) {
@@ -5960,7 +6043,8 @@ function mobile(which) {
   $('#insp').classList.toggle('open', which === 'edit');
   $('#fxdock').classList.toggle('hide', which !== 'fx' && which !== 'trans'); $('#fxdock').classList.toggle('tall', which === 'trans');
   if (which && lib) libTab(which);
-  if (which === 'fx' || which === 'trans') FX.render();
+  if (which === 'fx' && st.plan && st.sel && st.sel.type === 'slot') st.fxTarget = 'slot';
+  if (which === 'fx' || which === 'trans') FX.reveal();
 }
 function setDurOption(sec) {
   const sel = $('#selDur'); let o = [...sel.options].find((x) => x.value === String(sec));
