@@ -389,20 +389,19 @@ body.manual #dirbar .acts { margin-left: auto; }
 </main>
 <div id="fxdock" class="hide"><div class="sheet-grip"></div><div id="fxdockBody"></div></div>
 <nav id="mobnav">
-  <button data-a="split"><span data-ic="scissors"></span><span>Tách</span></button>
-  <button data-a="del"><span data-ic="trash"></span><span>Xóa</span></button>
-  <button data-a="swap" class="hide"><span data-ic="swap"></span><span>Thay</span></button>
-  <span class="msep"></span>
   <button data-m="media"><span data-ic="media"></span><span>Ảnh/Video</span></button>
   <button data-m="music"><span data-ic="music"></span><span>Âm thanh</span></button>
   <button data-m="text"><span data-ic="text"></span><span>Chữ</span></button>
-  <button data-m="fx"><span data-ic="fx"></span><span>Hiệu ứng</span></button>
-  <button data-m="trans"><span data-ic="trans"></span><span>Chuyển cảnh</span></button>
   <span class="msep"></span>
+  <button data-a="split"><span data-ic="scissors"></span><span>Tách</span></button>
+  <button data-a="del"><span data-ic="trash"></span><span>Xóa</span></button>
   <button data-a="speed"><span data-ic="speed"></span><span>Tốc độ</span></button>
   <button data-a="audio" class="hide"><span data-ic="volume"></span><span>Âm lượng</span></button>
+  <button data-a="swap" class="hide"><span data-ic="swap"></span><span>Thay</span></button>
+  <span class="msep"></span>
+  <button data-m="fx"><span data-ic="fx"></span><span>Hiệu ứng</span></button>
+  <button data-m="trans"><span data-ic="trans"></span><span>Chuyển cảnh</span></button>
   <button data-a="filter"><span data-ic="palette"></span><span>Điều chỉnh</span></button>
-  <button data-a="frame"><span data-ic="frame"></span><span>Khung hình</span></button>
   <button data-m="settings" class="mset"><span data-ic="gear"></span><span>Cài đặt</span></button>
 </nav>
 <div id="modal"></div>
@@ -7187,7 +7186,7 @@ function renderEdbar() {
   const b = $('#edbar'); b.innerHTML = ''; if (!st.plan) return;
   const btn = (icn, t, fn, dis) => el('button', { title: t, disabled: !!dis, onclick: fn }, icEl(icn, 18), el('span', { class: 'lbl2' }, t));
   b.append(btn('scissors', 'Tách', splitAtPlayhead), btn('trash', 'Xóa', () => deleteSlot(curSlot()), st.plan.slots.length < 2), el('span', { class: 'sep' }),
-    btn('speed', 'Tốc độ', () => openSlotTab('speed')), btn('palette', 'Điều chỉnh', () => openSlotTab('color')), btn('frame', 'Khung', () => openSlotTab('frame')), btn('swap', 'Thay', () => openSlotTab('clip')), btn('volume', 'Âm lượng', () => openSlotTab('audio')));
+    btn('speed', 'Tốc độ', () => openSlotTab('speed')), btn('palette', 'Điều chỉnh', () => openSlotTab('color')), btn('swap', 'Thay', () => openSlotTab('clip')), btn('volume', 'Âm lượng', () => openSlotTab('audio')));
 }
 function selectFromTL(x) {
   if (x && x.type === 'slot') { st.inspTab = isMobile() ? 'fx' : null; st.fxTarget = 'slot'; select(x); if (!isMobile()) libTab('fx'); FX.reveal(); return; }
@@ -7478,7 +7477,7 @@ function slotPanel(b, i) {
   const TN = Object.fromEntries(TABS); TN.speed = 'Tốc độ'; TN.audio = 'Âm lượng'; TN.clip = 'Thay ảnh / video';
   if (tab && !(mobileUI && tab === 'fx')) b.append(el('div', { class: 'insph' }, el('b', {}, TN[tab] || ''), el('button', { class: 'ib', title: 'Đóng', onclick: () => { st.inspTab = mobileUI ? 'fx' : null; renderInspector(); } }, icEl('x', 15))));
   if (!tab) {
-    const tools = [['speed', 'speed', 'Tốc độ'], ['audio', 'volume', 'Âm lượng'], ['color', 'palette', 'Điều chỉnh màu'], ['frame', 'frame', 'Khung hình'], ['clip', 'swap', 'Thay ảnh / video']].filter(([k]) => !(k === 'speed' && c.isImage && !p.manual));
+    const tools = [['speed', 'speed', 'Tốc độ'], ['audio', 'volume', 'Âm lượng'], ['color', 'palette', 'Điều chỉnh màu'], ['clip', 'swap', 'Thay ảnh / video']].filter(([k]) => !(k === 'speed' && c.isImage && !p.manual));
     b.append(el('div', { class: 'tooltiles' }, ...tools.map(([k, icn, n]) => el('button', { onclick: () => { st.inspTab = k; renderInspector(); } }, icEl(icn, 20), el('span', {}, n)))));
   }
   if (tab === 'frame') {
