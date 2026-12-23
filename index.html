@@ -4178,7 +4178,7 @@ void main(){
   }
   function layerParams(o) {
     // o: { slot, clip, src(dims), t (giây trong đoạn, tính cả nửa chuyển cảnh), L, hIn, dIn, dOut, eIn, eOut, W, H, beat, globalLut, index }
-    const { clip: c, W, H } = o; const s = o.slot; const fx = new Set(s.effects || []); fx.delete('parallax3d'); // đã bỏ (vòng tròn quanh mặt) — dự án cũ cũng không hiện const t = o.t, L = o.L;
+    const { clip: c, W, H } = o; const s = o.slot; const fx = new Set(s.effects || []); fx.delete('parallax3d'); /* đã bỏ (vòng tròn quanh mặt) — dự án cũ cũng không hiện */ const t = o.t, L = o.L;
     const hits = (s.hits || []).map((h) => ({ t: h.t + o.hIn, s: h.s })).filter((h) => h.t < L - 0.03).slice(0, 12);
     const decay = (A, k) => hits.reduce((a, h) => a + (t >= h.t ? A * (0.55 + 0.45 * h.s) * pulse(t - h.t, k) : 0), 0);
     const inWin = (d) => hits.some((h) => t >= h.t && t <= h.t + d);
@@ -5872,9 +5872,10 @@ function init() {
   window.addEventListener('resize', () => { layout(); TL.draw(); });
   if (window.HV_CRASH) { // lần trước trang bị đóng đột ngột: báo bước đã sập và chuyển sang chế độ nhẹ
     const c = window.HV_CRASH; window.HV_CRASH = null; window.HV_SAFE = true; st.settings.useClip = false; BC('boot');
+    const subCrash = /Phụ đề/.test(c); if (subCrash) { try { localStorage.setItem('hv.autoSub', '0'); localStorage.setItem('hv.subModel', 'base'); } catch (_) {} }
     const bn = el('div', { style: 'position:fixed;left:10px;right:10px;top:10px;z-index:99999;background:#3a1d1d;color:#fff;border:1px solid #ff6b6b;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.45;box-shadow:0 6px 24px #000a' },
       el('b', {}, 'Lần trước trang bị trình duyệt đóng đột ngột'), el('div', {}, 'Bước đang chạy: ', el('b', {}, c)),
-      el('div', { style: 'opacity:.85;margin-top:4px' }, 'Thường do hết bộ nhớ. Đã tạm tắt AI hiểu nội dung để nhẹ hơn (bật lại trong Cài đặt). Hãy chụp màn hình này gửi người hỗ trợ.'),
+      el('div', { style: 'opacity:.85;margin-top:4px' }, subCrash ? 'Máy không đủ bộ nhớ cho mô hình phụ đề. Đã tắt Auto sub và chuyển sang mô hình nhẹ (Base). Có thể bật lại Auto sub ở mục Chữ.' : 'Thường do hết bộ nhớ. Đã tạm tắt AI hiểu nội dung để nhẹ hơn (bật lại trong Cài đặt). Hãy chụp màn hình này gửi người hỗ trợ.'),
       el('button', { class: 'btn', style: 'margin-top:8px', onclick: () => bn.remove() }, 'Đóng'));
     document.body.append(bn);
   }
@@ -6267,11 +6268,13 @@ const HVSubs = (() => {
   // bản xuất ONNX có đầu ra cross-attention (bắt buộc để lấy mốc thời gian từng chữ)
   const MODELS = {
     medium: { id: 'onnx-community/whisper-medium_timestamped', vi: 'Nghe chữ kỹ (Medium, mốc kém hơn)', size: '≈ 680 MB' },
-    small: { id: 'onnx-community/whisper-small_timestamped', vi: 'Khớp nhịp chuẩn (Small, khuyên dùng)', size: '≈ 300 MB' },
+    small: { id: 'onnx-community/whisper-small_timestamped', vi: 'Khớp nhịp chuẩn (Small, khuyên dùng cho máy tính)', size: '≈ 300 MB' },
+    base: { id: 'onnx-community/whisper-base_timestamped', vi: 'Nhẹ cho điện thoại (Base)', size: '≈ 80 MB', dtype: 'q8' },
   };
   const isPhone = () => window.matchMedia('(max-width: 820px)').matches || /iPhone|iPad|iPod|Android/.test(navigator.userAgent);
   try { if (!localStorage.getItem('hv.subModelV2')) { localStorage.removeItem('hv.subModel'); localStorage.setItem('hv.subModelV2', '1'); } } catch (_) {}
-  const modelPref = () => { try { const m = localStorage.getItem('hv.subModel'); if (MODELS[m]) return m; } catch (_) {} return 'small'; };
+  try { if (isPhone() && !localStorage.getItem('hv.subModelV3')) { localStorage.removeItem('hv.subModel'); localStorage.setItem('hv.subModelV3', '1'); } } catch (_) {}
+  const modelPref = () => { try { const m = localStorage.getItem('hv.subModel'); if (MODELS[m]) return m; } catch (_) {} return isPhone() ? 'base' : 'small'; };
   const setModelPref = (m) => { try { localStorage.setItem('hv.subModel', m); } catch (_) {} };
   let TF = null; let busy = false;
   const autoOn = () => { try { return localStorage.getItem('hv.autoSub') === '1'; } catch (_) { return false; } };
@@ -6423,7 +6426,7 @@ const HVSubs = (() => {
       const T = await lib();
       const M = MODELS[opts.model] || MODELS[modelPref()];
       const pcm = await pcm16k(buf, a, b);
-      const devs = (await webgpuOK()) ? ['webgpu', 'wasm'] : ['wasm'];
+      const devs = !isPhone() && (await webgpuOK()) ? ['webgpu', 'wasm'] : ['wasm'];
       let out = null, lastErr = null;
       for (const device of devs) {
         try {
