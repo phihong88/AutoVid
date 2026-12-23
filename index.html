@@ -263,6 +263,7 @@ details.adv summary { cursor: pointer; color: var(--text2); font-size: 12.5px; m
   /* menu dưới cùng: vuốt ngang, mỗi nút giữ độ rộng cố định */
   #mobnav button { flex: 0 0 auto; min-width: 66px; padding: 0 6px; } #mobnav button.hide { display: none; } #mobnav button:disabled { opacity: .35; }
   #mobnav .msep { flex: none; width: 1px; margin: 12px 3px; background: var(--line2); }
+  #mobnav .mback span:first-child { color: var(--text); } #mobnav button.ctxhide { display: none !important; }
   #mobnav .mset { position: sticky; right: 0; background: var(--bg); box-shadow: -10px 0 12px var(--bg); z-index: 2; } /* Cài đặt luôn ở góc phải */
   #tc { width: 96px; min-width: 96px; max-width: 96px; overflow: hidden; white-space: nowrap; text-align: left; font-size: 11.5px; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; contain: layout paint; }
   #edbar { min-width: 0; width: 100%; border-left: 1px solid var(--line2); padding-left: 6px; }
@@ -352,6 +353,7 @@ body.manual #dirbar .acts { margin-left: auto; }
       <div class="tab" data-t="text"><span data-ic="text"></span><span>Chữ</span></div>
       <div class="tab" data-t="fx"><span data-ic="fx"></span><span>Hiệu ứng</span></div>
       <div class="tab" data-t="trans"><span data-ic="trans"></span><span>Chuyển cảnh</span></div>
+      <div class="tab" data-t="filter"><span data-ic="filter"></span><span>Filter</span></div>
     </div>
     <div class="tb" id="tbMedia">
       <label class="drop" id="drop"><input type="file" id="fileIn" multiple accept="video/*,image/*,audio/*,.heic,.heif,.mkv,.mov,.m4v,.3gp,.ts,.mts,.webm,.m4a,.flac,.opus,.ogg,.wav,.aac,.amr,.wma,.avif,.webp" hidden><span data-ic="plus"></span><b>Thêm ảnh, video, nhạc</b><span>Kéo thả vào đây hoặc bấm để chọn</span></label>
@@ -362,6 +364,7 @@ body.manual #dirbar .acts { margin-left: auto; }
     <div class="tb hide" id="tbText"></div>
     <div class="tb hide" id="tbFx"></div>
     <div class="tb hide" id="tbTrans"></div>
+    <div class="tb hide" id="tbFilter"></div>
   </aside>
   <section id="center">
     <div id="stage">
@@ -389,20 +392,21 @@ body.manual #dirbar .acts { margin-left: auto; }
 </main>
 <div id="fxdock" class="hide"><div class="sheet-grip"></div><div id="fxdockBody"></div></div>
 <nav id="mobnav">
-  <button data-m="media"><span data-ic="media"></span><span>Ảnh/Video</span></button>
-  <button data-m="music"><span data-ic="music"></span><span>Âm thanh</span></button>
-  <button data-m="text"><span data-ic="text"></span><span>Chữ</span></button>
-  <span class="msep"></span>
-  <button data-a="split"><span data-ic="scissors"></span><span>Tách</span></button>
-  <button data-a="del"><span data-ic="trash"></span><span>Xóa</span></button>
-  <button data-a="speed"><span data-ic="speed"></span><span>Tốc độ</span></button>
-  <button data-a="audio" class="hide"><span data-ic="volume"></span><span>Âm lượng</span></button>
-  <button data-a="swap" class="hide"><span data-ic="swap"></span><span>Thay</span></button>
-  <span class="msep"></span>
-  <button data-m="fx"><span data-ic="fx"></span><span>Hiệu ứng</span></button>
-  <button data-m="trans"><span data-ic="trans"></span><span>Chuyển cảnh</span></button>
-  <button data-a="filter"><span data-ic="palette"></span><span>Điều chỉnh</span></button>
-  <button data-m="settings" class="mset"><span data-ic="gear"></span><span>Cài đặt</span></button>
+  <button data-a="back" data-ctx="slot music title trans subs sfx" class="mback"><span data-ic="back"></span><span>Xong</span></button>
+  <button data-m="media" data-ctx="main"><span data-ic="media"></span><span>Ảnh/Video</span></button>
+  <button data-m="music" data-ctx="main"><span data-ic="music"></span><span>Âm thanh</span></button>
+  <button data-m="text" data-ctx="main"><span data-ic="text"></span><span>Chữ</span></button>
+  <button data-a="split" data-ctx="slot music"><span data-ic="scissors"></span><span>Tách</span></button>
+  <button data-a="del" data-ctx="slot music title sfx"><span data-ic="trash"></span><span>Xóa</span></button>
+  <button data-a="speed" data-ctx="slot music"><span data-ic="speed"></span><span>Tốc độ</span></button>
+  <button data-a="audio" data-ctx="music slot-audio"><span data-ic="volume"></span><span>Âm lượng</span></button>
+  <button data-a="textedit" data-ctx="title subs"><span data-ic="text"></span><span>Kiểu chữ</span></button>
+  <button data-m="fx" data-ctx="slot"><span data-ic="fx"></span><span>Hiệu ứng</span></button>
+  <button data-m="trans" data-ctx="trans"><span data-ic="trans"></span><span>Chuyển cảnh</span></button>
+  <button data-m="filter" data-ctx="main slot"><span data-ic="filter"></span><span>Filter</span></button>
+  <button data-a="filter" data-ctx="main slot"><span data-ic="adjust"></span><span>Điều chỉnh</span></button>
+  <button data-a="swap" data-ctx="slot"><span data-ic="swap"></span><span>Thay</span></button>
+  <button data-m="settings" data-ctx="main" class="mset"><span data-ic="gear"></span><span>Cài đặt</span></button>
 </nav>
 <div id="modal"></div>
 <div id="toast" class="toast"></div>
@@ -3396,6 +3400,8 @@ const IC_P = {
   scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
   speed: '<path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
   volume: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+  filter: '<circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="9" r="5.5"/><circle cx="12" cy="15" r="5.5"/>',
+  adjust: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   palette: '<circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 2a10 10 0 0 0 0 20c1 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7h2a5.5 5.5 0 0 0 5.5-5.5C22 6 17.5 2 12 2z"/>',
   swap: '<path d="M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/>',
   frame: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
@@ -4623,7 +4629,7 @@ const PLAY = (() => {
     const p = plan; const s = p.settings; const nodes = [];
     const D = duration(); const vol = s.musicVolume != null ? s.musicVolume : 1;
     if (musicBuf) {
-      const src = ac.createBufferSource(); src.buffer = musicBuf; const g = ac.createGain(); src.connect(g).connect(dest);
+      const g = ac.createGain(); g.connect(dest);
       const fi = p.music.fadeIn || 0, fo = p.music.fadeOut || 0;
       const envAt = (t) => { let e = vol; if (fi > 0 && t < fi) e *= t / fi; if (fo > 0 && t > D - fo) e *= Math.max(0, (D - t) / fo); return e; };
       g.gain.setValueAtTime(envAt(T), when);
@@ -4631,7 +4637,13 @@ const PLAY = (() => {
       const pts = [];
       for (let t = Math.ceil(T * 10) / 10; t <= D; t += 0.1) { let e = envAt(t); const i = findSlot(t); const sl = p.slots[i]; const au = sl && sl.audio; if (au) { e *= au.music != null ? au.music : 1; if (s.duck !== false && au.orig > 0) e *= 0.35; } pts.push([t, e]); }
       pts.forEach(([t, e]) => g.gain.linearRampToValueAtTime(e, when + (t - T)));
-      src.start(when, p.music.start + T, Math.max(0.01, D - T)); nodes.push(src);
+      for (const sg of AUD.segs(p)) { // từng đoạn âm thanh (tách / dời / tốc độ / âm lượng riêng)
+        const r = sg.rate || 1, e = sg.at + (sg.b - sg.a) / r; if (e <= T + 0.005 || sg.at >= D) continue;
+        const s0 = Math.max(T, sg.at), off = sg.a + (s0 - sg.at) * r, w0 = when + (s0 - T), w1 = when + (Math.min(e, D) - T); if (w1 - w0 < 0.01) continue;
+        const src = ac.createBufferSource(); src.buffer = musicBuf; src.playbackRate.value = r; const gg = ac.createGain(); src.connect(gg).connect(g);
+        const v = sg.vol != null ? sg.vol : 1; gg.gain.setValueAtTime(s0 > sg.at + 0.02 ? v : 0, w0); gg.gain.linearRampToValueAtTime(v, w0 + 0.008); gg.gain.setValueAtTime(v, Math.max(w0 + 0.009, w1 - 0.01)); gg.gain.linearRampToValueAtTime(0, w1);
+        src.start(w0, Math.max(0, off)); src.stop(w1 + 0.02); nodes.push(src);
+      }
     }
     const sv = s.sfxVolume != null ? s.sfxVolume : 1;
     if (s.sfx !== false) for (const e of p.sfx || []) {
@@ -4816,6 +4828,19 @@ const TL = (() => {
     }
     // làn nhạc: cả bài mờ, đoạn chọn sáng
     const wf = m.waveform; const y0 = L.mus, hh = L.musH;
+    if (p && (p.audioSegs || (st.sel && st.sel.type === 'music'))) { // đã chọn / tách / dời âm thanh: vẽ từng đoạn như CapCut
+      const sel = AUD.selSeg(); const SD = D;
+      for (const sg of AUD.segs(p)) {
+        const r = sg.rate || 1, x0 = X(ws() + sg.at), x1 = X(ws() + sg.at + (sg.b - sg.a) / r); if (x1 < 0 || x0 > W) continue; const on = sel && sel.id === sg.id;
+        g.fillStyle = on ? '#3d3d44' : '#2a2a2f'; rr(g, x0 + 1, y0, Math.max(2, x1 - x0 - 2), hh, 5); g.fill();
+        g.save(); g.beginPath(); g.rect(x0 + 1, y0, Math.max(2, x1 - x0 - 2), hh); g.clip();
+        for (let x = Math.max(0, x0); x < Math.min(W, x1); x += 2) { const ts = sg.a + (tAt(x) - ws() - sg.at) * r; const v = wf[Math.min(wf.length - 1, Math.max(0, Math.floor(ts / SD * wf.length)))] || 0; const h = v * (hh - 8) / 2 * (sg.vol != null ? Math.min(1.3, sg.vol) : 1); g.fillStyle = '#e8e8ec'; g.fillRect(x, y0 + hh / 2 - h, 1.3, h * 2); }
+        g.fillStyle = '#e8f8f6'; g.font = '600 11px system-ui'; g.fillText('♪ ' + (r !== 1 ? r + 'x · ' : '') + (sg.vol != null && sg.vol !== 1 ? Math.round(sg.vol * 100) + '% · ' : '') + fmt(sg.a) + '–' + fmt(sg.b), Math.max(4, x0) + 8, y0 + 13);
+        g.restore();
+        if (on) { g.strokeStyle = '#fff'; g.lineWidth = 2; rr(g, x0 + 1, y0, Math.max(2, x1 - x0 - 2), hh, 5); g.stroke(); g.fillStyle = '#fff'; rr(g, x0 - 3, y0, 8, hh, 3); g.fill(); rr(g, x1 - 5, y0, 8, hh, 3); g.fill(); g.fillStyle = '#1a1a1d'; g.fillRect(x0, y0 + hh / 2 - 6, 1.5, 12); g.fillRect(x1 - 2, y0 + hh / 2 - 6, 1.5, 12); }
+      }
+      if (!AUD.segs(p).length) { g.fillStyle = '#6a6a70'; g.font = '12px system-ui'; g.fillText('Đã xóa hết âm thanh — vào mục Âm thanh để khôi phục', Math.max(14, X(ws()) + 8), y0 + hh / 2 + 4); }
+    } else {
     g.fillStyle = '#19191c'; g.fillRect(Math.max(0, X(0)), y0, Math.min(W, X(D)) - Math.max(0, X(0)), hh);
     const a = R ? R.a : 0, b = R ? R.b : D;
     g.fillStyle = st.sel && st.sel.type === 'music' ? '#3a3a40' : '#2a2a2f'; g.fillRect(X(a), y0, (b - a) * T.pps, hh);
@@ -4828,6 +4853,7 @@ const TL = (() => {
     [a, b].forEach((t, k) => { const x = X(t); g.fillStyle = hcol; rr(g, x - (k ? 0 : 9), y0 - 2, 9, hh + 4, 3); g.fill(); g.fillStyle = '#1a1a1d'; g.fillRect(x - (k ? -3 : 6), y0 + hh / 2 - 7, 1.5, 14); g.fillRect(x - (k ? -5.5 : 3.5), y0 + hh / 2 - 7, 1.5, 14); });
     g.fillStyle = '#e8f8f6'; g.font = '600 11px system-ui'; const lbl = '♪ ' + (st.musicName || '') + '  ·  ' + fmt(a) + ' – ' + fmt(b) + ' (' + Math.round(b - a) + ' giây)';
     g.fillText(lbl, Math.max(4, X(a)) + 12, y0 + 13);
+    }
     // vạch thả / đầu phát
     if (T.drag && T.drag.kind === 'edge' && T.drag.snapAt != null) { const sx = X(T.drag.snapAt); g.strokeStyle = '#ffd43b'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(sx, L.ruler); g.lineTo(sx, L.H); g.stroke(); }
     if (T.audition != null) { const x = X(T.audition); g.strokeStyle = '#e8e8ec'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, L.mus); g.lineTo(x, H); g.stroke(); }
@@ -4843,6 +4869,12 @@ const TL = (() => {
   function jVis(k) { const p = st.plan; return !!(p && p.slots[k]); } // luôn hiện nút chuyển cảnh
   function hit(x, y) {
     const p = st.plan; const t = tAt(x); const R = range(); const D = songDur();
+    if (y >= L.mus - 4 && y <= L.mus + L.musH + 4 && p && (p.audioSegs || (st.sel && st.sel.type === 'music'))) { // đã chọn âm thanh: kéo để dời / kéo mép như CapCut
+      const hw = gripHit(); const sel = AUD.selSeg();
+      for (const sg of AUD.segs(p).slice().reverse()) { const xa = X(ws() + sg.at), xb = X(ws() + sg.at + AUD.dur(sg)); if (x < xa - hw || x > xb + hw) continue;
+        const on = sel && sel.id === sg.id; if (on && Math.abs(x - xa) < hw) return { kind: 'aseg', id: sg.id, mode: 'L' }; if (on && Math.abs(x - xb) < hw) return { kind: 'aseg', id: sg.id, mode: 'R' }; if (x >= xa && x <= xb) return { kind: 'aseg', id: sg.id, mode: 'M' }; }
+      return { kind: 'empty', t };
+    }
     if (y >= L.mus - 4 && y <= L.mus + L.musH + 4) {
       const a = R ? R.a : 0, b = R ? R.b : D;
       if (Math.abs(x - X(a)) < 12) return { kind: 'mh', end: 'a' };
@@ -4865,7 +4897,7 @@ const TL = (() => {
       const i = p.slots.findIndex((s) => t >= s.t0 && t < s.t1); if (i >= 0) return { kind: 'slot', i }; }
     if (y >= L.tit && y < L.tit + L.titH) {
       const q = (p.titles || []).slice().reverse().find((ti) => t >= ws() + ti.start - 6 / T.pps && t <= ws() + ti.start + ti.dur + 6 / T.pps);
-      if (q) { const xs = X(ws() + q.start), xe = xs + q.dur * T.pps; return { kind: 'title', id: q.id, mode: Math.abs(x - xs) < 8 ? 'L' : Math.abs(x - xe) < 8 ? 'R' : 'M' }; }
+      if (q) { const xs = X(ws() + q.start), xe = xs + q.dur * T.pps; const on = st.sel && st.sel.type === 'title' && st.sel.id === q.id; const tol = on ? gripHit() : (T.touch ? 0 : 8); return { kind: 'title', id: q.id, mode: Math.abs(x - xs) < tol ? 'L' : Math.abs(x - xe) < tol ? 'R' : 'M' }; } // chọn đoạn chữ rồi kéo 2 mép để đổi thời gian hiện
     }
     if (y >= L.sbt - 2 && y < L.sbt + L.sbtH + 2 && st.subs && st.subs.on !== false && window.HVSubs && HVSubs.lines().some((l) => t >= l.start - 0.1 && t <= l.end + 0.1)) return { kind: 'subs' };
     if (y >= L.sfx - 2 && y < L.sfx + L.sfxH + 2) { const k = (p.sfx || []).findIndex((e) => Math.abs(X(ws() + e.time) - x) < 8); if (k >= 0) return { kind: 'sfx', k }; }
@@ -4876,6 +4908,7 @@ const TL = (() => {
     const [p1, p2] = [...ptrs.values()]; const d = T.drag;
     if (d && d.kind === 'music' && d.moved) { st.musicRange = { a: d.a0, b: d.b0 }; }
     if (d && d.kind === 'title' && d.moved) { const q = st.plan.titles.find((t) => t.id === d.h.id); if (q) { q.start = d.s0; q.dur = d.d0; } }
+    if (d && d.kind === 'aseg' && d.moved) { const q = st.plan.audioSegs.find((t) => t.id === d.h.id); if (q) Object.assign(q, d.o); }
     T.drag = null; T.audition = null;
     pinch = { d0: Math.max(10, Math.abs(p1.x - p2.x)), pps0: T.pps, t: tAt((p1.x + p2.x) / 2), cx: (p1.x + p2.x) / 2 };
   }
@@ -4907,6 +4940,7 @@ const TL = (() => {
       if (st.plan.manual) { T.drag.man = T.cb.manualTrimStart(h.i, h.side); T.drag.lo = h.side === 'L' ? s.t0 - 600 : s.t0 + 0.2; T.drag.hi = h.side === 'L' ? s.t1 - 0.2 : s.t0 + 600; T.drag.k = h.side === 'L' ? h.i - 1 : h.i; }
       else { const k = h.side === 'L' ? h.i - 1 : h.i; const a = st.plan.slots[k], b = st.plan.slots[k + 1]; T.drag.k = k; T.drag.t0 = a.t1; T.drag.lo = a.t0 + 0.15; T.drag.hi = b.t1 - 0.15; } }
     else if (h.kind === 'edge') { const a = st.plan.slots[h.k], b = st.plan.slots[h.k + 1]; T.drag.kind = 'edge'; T.drag.k = h.k; T.drag.t0 = a.t1; T.drag.lo = a.t0 + 0.15; T.drag.hi = b.t1 - 0.15; if (st.plan.manual) { T.drag.man = T.cb.manualEdgeStart(h.k); T.drag.lo = a.t0 + 0.2; T.drag.hi = a.t1 + 600; } T.drag.snap = T.cb.snapshot(); T.cb.pause && T.cb.pause(); }
+    else if (h.kind === 'aseg') { const snap0 = T.cb.snapshot(); const sg = AUD.ensure(st.plan).find((q) => q.id === h.id) || st.plan.audioSegs[0]; T.drag.kind = 'aseg'; T.drag.h = Object.assign({}, h, { id: sg.id }); T.drag.o = Object.assign({}, sg); T.drag.snap = snap0; T.cb.pause && T.cb.pause(); }
     else if (h.kind === 'title') { const q = st.plan.titles.find((t) => t.id === h.id); T.drag.kind = 'title'; T.drag.s0 = q.start; T.drag.d0 = q.dur; T.drag.snap = T.cb.snapshot(); T.cb.select({ type: 'title', id: h.id }); }
     else if (h.kind === 'subs') { T.drag.kind = 'pan'; T.cb.select({ type: 'subs' }); }
     else T.drag.kind = 'pan';
@@ -4917,7 +4951,7 @@ const TL = (() => {
     if (pinch && ptrs.size >= 2) { pinchMove(); return; }
     const d = T.drag;
     if (d && d.kind === 'scrub') { if (d.id === e.pointerId) scrubTo(x); return; }
-    if (!d) { const h = hit(x, y); T.cv.style.cursor = h.kind === 'junction' ? 'pointer' : h.kind === 'mh' || h.kind === 'edge' || h.kind === 'trim' || (h.kind === 'title' && h.mode !== 'M') ? 'ew-resize' : h.kind === 'mbody' || h.kind === 'title' ? 'grab' : h.kind === 'slot' ? 'pointer' : 'default'; return; }
+    if (!d) { const h = hit(x, y); T.cv.style.cursor = h.kind === 'junction' ? 'pointer' : h.kind === 'mh' || h.kind === 'edge' || h.kind === 'trim' || ((h.kind === 'title' || h.kind === 'aseg') && h.mode !== 'M') ? 'ew-resize' : h.kind === 'mbody' || h.kind === 'title' ? 'grab' : h.kind === 'slot' ? 'pointer' : 'default'; return; }
     if (Math.abs(x - d.x0) + Math.abs(y - d.y0) > 4) d.moved = true;
     if (!d.moved) return;
     const dt = (x - d.x0) / T.pps; const D = songDur();
@@ -4933,6 +4967,16 @@ const TL = (() => {
       draw(); T.cb.rangeChanged && T.cb.rangeChanged(false); return;
     }
     if (d.kind === 'slot') { const t = tAt(x); const i = st.plan.slots.findIndex((s) => t >= s.t0 && t < s.t1); d.over = i; draw(); return; }
+    if (d.kind === 'aseg') { // dời / kéo mép đoạn âm thanh, không chồng lên đoạn bên cạnh, hít vào đầu phát & mép đoạn khác
+      const L0 = st.plan.audioSegs; const sg = L0.find((q) => q.id === d.h.id); if (!sg) return; const o = d.o, r = o.rate || 1, len = (o.b - o.a) / r;
+      const others = L0.filter((q) => q !== sg); const prevEnd = Math.max(0, ...others.filter((q) => q.at < o.at).map((q) => q.at + AUD.dur(q))); const nextAt = Math.min(1e9, ...others.filter((q) => q.at > o.at).map((q) => q.at));
+      const VD = st.plan.music.end - st.plan.music.start; const sd = songDur();
+      const snapV = (v) => { const cand = [PLAY.P.T || 0, 0, VD, ...others.flatMap((q) => [q.at, q.at + AUD.dur(q)])]; for (const c of cand) if (Math.abs((c - v) * T.pps) < 7) return c; return v; };
+      if (d.h.mode === 'M') { let at = snapV(o.at + dt); const e2 = snapV(at + len); if (e2 !== at + len) at = e2 - len; sg.at = +clamp(at, prevEnd, Math.min(nextAt, VD + 30) - len).toFixed(3); }
+      else if (d.h.mode === 'L') { const lo = Math.max(prevEnd, o.at - o.a / r); let at = clamp(snapV(o.at + dt), lo, o.at + len - 0.3); sg.at = +at.toFixed(3); sg.a = +(o.a + (at - o.at) * r).toFixed(3); }
+      else { const hiV = Math.min(nextAt, o.at + (sd - o.a) / r); const e = clamp(snapV(o.at + len + dt), o.at + 0.3, hiV); sg.b = +(o.a + (e - o.at) * r).toFixed(3); }
+      draw(); T.cb.audChanged && T.cb.audChanged(false); return;
+    }
     if (d.kind === 'edge') {
       let t = clamp(tAt(x), d.lo, d.hi);
       // hít nam châm kiểu CapCut: đầu phát và mép các đoạn khác (Auto: thêm nhịp nhạc); giữ Alt để tắt
@@ -4975,6 +5019,7 @@ const TL = (() => {
       draw(); return;
     }
     if (d.kind === 'edge') { T.drag = null; if (d.moved) T.cb.edgeDone(d.k, d.snap); draw(); return; }
+    if (d.kind === 'aseg') { if (d.moved) T.cb.audChanged(true, d.snap); else { const P = st.plan, L0 = P.audioSegs; if (L0 && L0.length === 1 && L0[0].id === 'm0' && L0[0].at === 0 && L0[0].a === P.music.start && L0[0].b === P.music.end && (L0[0].rate || 1) === 1 && (L0[0].vol == null || L0[0].vol === 1)) delete P.audioSegs; T.cb.select({ type: 'music', seg: h.id }); } draw(); return; }
     if (d.kind === 'title') { if (d.moved) T.cb.titlesChanged(true, d.snap); else { const q = st.plan.titles.find((t) => t.id === h.id); T.cb.seek(q.start + Math.min(0.8, q.dur / 2)); } draw(); return; }
     if (!d.moved) {
       if (h.kind === 'sfx') T.cb.select({ type: 'sfx', k: h.k });
@@ -4991,6 +5036,34 @@ const TL = (() => {
   function zoomBy(k) { zoomAt(st.plan ? X(ws() + (PLAY.P.T || 0)) : T.W / 2, k); }
   function setPps(v) { zoomAt(st.plan ? clamp(X(ws() + (PLAY.P.T || 0)), 0, T.W) : T.W / 2, v / T.pps); }
   return { OX, init, draw, fit, ensureVisible, zoomBy, setPps, L, T, X, tAt };
+})();
+
+// ===== audio segments =====
+// Âm thanh dạng đoạn như CapCut: tách, xóa, dời, kéo mép, đổi tốc độ / âm lượng từng đoạn.
+// Chưa chỉnh gì: một đoạn = đúng đoạn nhạc AI chọn (music.start..end) đặt ở 0. Mỗi đoạn: a..b (giây trong bài), at (giây trên video), rate, vol.
+const AUD = (() => {
+  const base = (p) => [{ id: 'm0', a: p.music.start, b: p.music.end, at: 0, rate: 1, vol: 1 }];
+  const segs = (p) => (p ? p.audioSegs || base(p) : []);
+  const dur = (x) => (x.b - x.a) / (x.rate || 1);
+  const ensure = (p) => { if (!p.audioSegs) p.audioSegs = base(p); return p.audioSegs; };
+  let nid = 1; const newId = () => 'a' + Date.now().toString(36) + (nid++);
+  function selSeg() { const p = st.plan; if (!p || !st.sel || st.sel.type !== 'music') return null; const L = segs(p); return L.find((x) => x.id === st.sel.seg) || (L.length === 1 ? L[0] : null); }
+  function atVideo(T) { return segs(st.plan).find((x) => T >= x.at && T < x.at + dur(x)); }
+  function split() {
+    const p = st.plan; if (!p) return; togglePlay(false); const T = PLAY.P.T || 0;
+    const s0 = segs(p).find((x) => T > x.at + 0.1 && T < x.at + dur(x) - 0.1); if (!s0) return toast('Đặt đầu phát vào giữa đoạn âm thanh để tách', true);
+    commit(() => { const L = ensure(p); const x = L.find((q) => q.id === s0.id); const cut = +(x.a + (T - x.at) * (x.rate || 1)).toFixed(3); const x2 = Object.assign({}, x, { id: newId(), a: cut, at: +T.toFixed(3) }); x.b = cut; L.splice(L.indexOf(x) + 1, 0, x2); st.sel = { type: 'music', seg: x2.id }; }, false);
+    toast('Đã tách âm thanh — kéo từng đoạn để dời, bấm Xóa để bỏ đoạn thừa');
+  }
+  function del() {
+    const p = st.plan; if (!p) return; const s0 = selSeg() || atVideo(PLAY.P.T || 0); if (!s0) return;
+    commit(() => { const L = ensure(p); const i = L.findIndex((q) => q.id === s0.id); if (i >= 0) L.splice(i, 1); st.sel = null; }, false); toast('Đã xóa đoạn âm thanh');
+  }
+  function srcAt(T) { const x = atVideo(T); return x ? x.a + (T - x.at) * (x.rate || 1) : null; } // giây video → giây trong bài
+  function toVideo(t) { for (const x of segs(st.plan)) if (t >= x.a - 0.05 && t <= x.b + 0.05) return x.at + (t - x.a) / (x.rate || 1); return null; }
+  function panel(kind) { st.audKind = kind; const sg = selSeg(); select(sg ? { type: 'music', seg: sg.id } : { type: 'music' }); togglePlay(false); if (isMobile()) { mobile(null); mobile('edit'); } }
+  function reset() { const p = st.plan; if (!p || !p.audioSegs) return; commit(() => { delete p.audioSegs; st.sel = { type: 'music' }; }, false); toast('Đã khôi phục âm thanh gốc'); }
+  return { segs, dur, ensure, selSeg, split, del, srcAt, toVideo, panel, reset, newId };
 })();
 
 // ===== gizmo.js =====
@@ -5145,6 +5218,7 @@ const GZ = (() => {
     if (drag.mode === 'pinch' && ptrs.size === 1) { const [p0] = [...ptrs.values()]; drag.mode = 'move'; drag.x = p0[0]; drag.y = p0[1]; return; }
     if (ptrs.size) return;
     if (drag.moved) cb.changed(true, drag.snap);
+    else if (drag.b && drag.b.type === 'title' && cb.titleTap) cb.titleTap(drag.b.id); // chạm chữ (không kéo): mở bảng tùy chỉnh chữ
     drag = null; draw();
   }
   return { init, draw, drawTitles, box };
@@ -5457,10 +5531,12 @@ const FX = (() => {
   // bộ màu (LUT) theo thể loại: bấm là áp màu, không đổi hiệu ứng
   const L = (lut, vi, cat) => ({ id: 'lut:' + lut, vi, cat, fx: [], lut });
   PRESETS.push(
-    L('none', 'Màu gốc', 'lut-land'), L('land-green', 'Xanh tươi', 'lut-land'), L('land-steppe', 'Thảo nguyên', 'lut-land'), L('land-golden', 'Hoàng hôn', 'lut-land'), L('land-teal', 'Biển trời', 'lut-land'), L('land-mist', 'Sương núi', 'lut-land'), L('teal-orange', 'Teal & cam', 'lut-land'),
+    L('none', 'Gốc', 'flt-basic'), L('clean', 'Trong trẻo', 'flt-basic'), L('warm', 'Ấm áp', 'flt-basic'), L('cool', 'Mát lạnh', 'flt-basic'), L('vivid', 'Rực rỡ', 'flt-basic'), L('teal-orange', 'Teal cam', 'flt-basic'), L('film', 'Phim cũ', 'flt-basic'),
+    L('duo-blue', 'Duo xanh', 'flt-duo'), L('duo-pink', 'Duo hồng', 'flt-duo'), L('duo-violet', 'Duo tím', 'flt-duo'), L('land-green', 'Xanh tươi', 'lut-land'), L('land-steppe', 'Thảo nguyên', 'lut-land'), L('land-golden', 'Hoàng hôn', 'lut-land'), L('land-teal', 'Biển trời', 'lut-land'), L('land-mist', 'Sương núi', 'lut-land'), L('teal-orange', 'Teal & cam', 'lut-land'),
     L('skin-korea', 'Hàn Quốc', 'lut-face'), L('skin-bright', 'Da sáng', 'lut-face'), L('skin-warm', 'Nắng ấm', 'lut-face'), L('skin-film', 'Film', 'lut-face'), L('skin-ash', 'Xám khói', 'lut-face'), L('soft', 'Pastel', 'lut-face'),
     L('moody', 'Tối trầm', 'lut-mood'), L('plum', 'Tím đêm', 'lut-mood'), L('night-neon', 'Đêm neon', 'lut-mood'), L('cinema', 'Điện ảnh', 'lut-mood'), L('vintage', 'Hoài cổ', 'lut-mood'), L('bw', 'Đen trắng', 'lut-mood'));
-  const CATS = [['beat', 'Giật nhịp'], ['shake', 'Rung lắc'], ['d3', 'Xuyên ảnh 3D'], ['move', 'Trượt mượt'], ['dump', 'Nhật ký ảnh'], ['piece', 'Ghép lưới'], ['trend', 'Trend TikTok'], ['color', 'Màu & ánh sáng'], ['lut-land', 'Màu phong cảnh'], ['lut-face', 'Màu chân dung'], ['lut-mood', 'Màu khác']];
+  const CATS = [['beat', 'Giật nhịp'], ['shake', 'Rung lắc'], ['d3', 'Xuyên ảnh 3D'], ['move', 'Trượt mượt'], ['dump', 'Nhật ký ảnh'], ['piece', 'Ghép lưới'], ['trend', 'Trend TikTok'], ['color', 'Màu & ánh sáng']];
+  const FCATS = [['flt-basic', 'Cơ bản'], ['lut-land', 'Phong cảnh'], ['lut-face', 'Chân dung'], ['lut-mood', 'Tâm trạng'], ['flt-duo', 'Hai tông']];
   const BY = Object.fromEntries(PRESETS.map((p) => [p.id, p]));
   const NEED_HITS = (f) => /^hit-|^cs-|shutter|radial-blur|heartbeat|collage4|parallax3d/.test(f);
 
@@ -5645,7 +5721,7 @@ const FX = (() => {
     const lab = el('span', { class: 'small muted', style: 'width:38px;text-align:right' }, (cur.dur || st.transDur || 0.5).toFixed(1) + 's');
     durIn.oninput = () => { lab.textContent = (+durIn.value).toFixed(1) + 's'; }; durIn.onchange = () => setTransDur(+durIn.value, false);
     const nav = (d, t) => el('button', { class: 'ib small boxed', title: d < 0 ? 'Chỗ nối trước' : 'Chỗ nối sau', onclick: () => stepJunction(d) }, el('span', {}, t));
-    const all = el('button', { class: 'btn small', style: 'flex:none', onclick: () => chooseTrans(cur.type || 'cut', true) }, 'Áp tất cả');
+    const all = el('button', { class: 'btn small', style: 'flex:none', onclick: () => chooseTrans(cur.type || 'cut', true) }, 'Áp dụng cho tất cả');
     if (compact) {
       // điện thoại: giống CapCut — chỗ nối ở trên, thanh thời lượng nằm dưới cùng
       head.append(el('div', { style: 'display:flex;align-items:center;gap:6px;flex:1;min-width:0' }, nav(-1, '‹'), el('span', { class: 'small', style: 'white-space:nowrap' }, 'Chỗ nối ' + k + ' → ' + (k + 1)), nav(1, '›'), el('div', { style: 'flex:1' }), all));
@@ -5741,15 +5817,39 @@ const FX = (() => {
     if (st.plan) head.append(el('div', { class: 'seg' }, el('span', { class: target === 'slot' ? 'sel' : '', onclick: () => { st.fxTarget = 'slot'; render(); } }, 'Đoạn ' + (i + 1)), el('span', { class: target === 'all' ? 'sel' : '', onclick: () => { st.fxTarget = 'all'; render(); } }, 'Cả video')));
     else head.append(el('div', { class: 'small muted', style: 'flex:1' }, 'Áp cho cả video'));
     head.append(...headRow(target, i, true).filter(Boolean).slice(0, 1));
+    if (st.plan && target === 'slot' && cur.length) head.append(el('button', { class: 'btn small', onclick: () => { commit(() => { st.fxAll = cur.slice(); st.fxLock = {}; st.plan.slots.forEach((x) => setPresets(x, cur)); }, false); toast('Đã áp hiệu ứng cho tất cả ảnh/video'); render(); } }, 'Áp dụng cho tất cả'));
     el0.append(head, el('div', { class: 'fxchips' }, ...CATS.map(([k, n]) => el('span', { class: k === stripCat ? 'sel' : '', onclick: () => { stripCat = k; render(); } }, n))));
     const g = el('div', { class: 'fxstrip' });
     const lc = lutCur(i, target); PRESETS.filter((p) => p.cat === stripCat).forEach((p) => g.append(tileOf(p, isSel(p, cur, lc), target)));
     el0.append(g); kick();
   }
+  let fltCat = 'flt-basic';
+  function filterHead(target, i) {
+    const head = el('div', { class: 'fxdockhead' });
+    if (st.plan) head.append(el('div', { class: 'seg' }, el('span', { class: target === 'slot' ? 'sel' : '', onclick: () => { st.fxTarget = 'slot'; render(); } }, 'Đoạn ' + (i + 1)), el('span', { class: target === 'all' ? 'sel' : '', onclick: () => { st.fxTarget = 'all'; render(); } }, 'Cả video')));
+    else head.append(el('div', { class: 'small muted', style: 'flex:1' }, 'Áp cho cả video'));
+    const lc = lutCur(i, target);
+    if (st.plan && target === 'slot') head.append(el('button', { class: 'btn small', onclick: () => { const pr = BY['lut:' + (lc || 'none')]; if (pr) chooseLut(pr, 'all'); toast('Đã áp filter cho tất cả ảnh/video'); } }, 'Áp dụng cho tất cả'));
+    return head;
+  }
+  function filterStrip(el0) {
+    ensure(); refreshSrc();
+    const target = st.plan ? st.fxTarget : 'all'; const i = targetSlot(); const lc = lutCur(i, target);
+    el0.append(filterHead(target, i), el('div', { class: 'fxchips' }, ...FCATS.map(([k, n]) => el('span', { class: k === fltCat ? 'sel' : '', onclick: () => { fltCat = k; render(); } }, n))));
+    const g = el('div', { class: 'fxstrip' }); PRESETS.filter((p) => p.cat === fltCat).forEach((p) => g.append(tileOf(p, isSel(p, [], lc), target)));
+    el0.append(g); kick();
+  }
+  function filterGallery(el0) {
+    ensure(); refreshSrc();
+    const target = st.plan ? st.fxTarget : 'all'; const i = targetSlot(); const lc = lutCur(i, target);
+    el0.append(filterHead(target, i));
+    for (const [cat, name] of FCATS) { el0.append(el('div', { class: 'fxcat' }, name)); const g = el('div', { class: 'fxg2' }); PRESETS.filter((p) => p.cat === cat).forEach((p) => g.append(tileOf(p, isSel(p, [], lc), target))); el0.append(g); }
+    kick();
+  }
   function tileOf(p, sel, target) {
     const cv = el('canvas', { width: R.w, height: R.h });
     const tile = el('div', { class: 'fxt' + (sel ? ' sel' : ''), onclick: () => choose(p.id, target) },
-      el('div', { class: 'cv' }, cv, p.id === 'none' ? el('div', { class: 'nx' }, icEl('x', 24)) : null, sel && !p.lut ? el('span', { class: 'chk' }, '✓') : null), el('div', { class: 'lb2' }, p.vi));
+      el('div', { class: 'cv' }, cv, p.id === 'none' ? el('div', { class: 'nx' }, icEl('x', 24)) : null, sel && p.id !== 'lut:none' ? el('span', { class: 'chk' }, '✓') : null), el('div', { class: 'lb2' }, p.vi));
     tile.dataset.p = p.id; tile._cv = cv; tile._g = cv.getContext('2d'); R.tiles.add(tile); R.io.observe(tile); return tile;
   }
   function gallery(el0, opts) {
@@ -5765,7 +5865,7 @@ const FX = (() => {
         el('span', { class: target === 'all' ? 'sel' : '', onclick: () => { st.fxTarget = 'all'; render(); } }, 'Cả video')));
     }
     head.append(el('div', { class: 'row', style: 'flex-wrap:nowrap' }, ...headRow(target, i).filter(Boolean),
-      fixedSlot != null && cur.length ? el('button', { class: 'btn small', onclick: () => { commit(() => { st.fxAll = cur.slice(); st.fxLock = {}; st.plan.slots.forEach((s) => setPresets(s, cur)); }, false); render(); } }, 'Áp tất cả') : null));
+      fixedSlot != null && cur.length ? el('button', { class: 'btn small', onclick: () => { commit(() => { st.fxAll = cur.slice(); st.fxLock = {}; st.plan.slots.forEach((s) => setPresets(s, cur)); }, false); render(); } }, 'Áp dụng cho tất cả') : null));
     head.append(el('div', { class: 'meta', style: 'margin:0' }, 'Bấm nhiều ô để áp chồng hiệu ứng, bấm lại để bỏ.'));
     el0.append(head);
     const lc = lutCur(i, target);
@@ -5799,14 +5899,16 @@ const FX = (() => {
     const p = st.plan; if (p) {
       const k = transTarget(); const ty = k != null && p.slots[k] ? p.slots[k].transitionIn.type : null; if (ty && TBY[ty] && TBY[ty].cat) tcat = TBY[ty].cat;
       const i = targetSlot(); const cpa = i != null && i >= 0 ? curPreset(i, st.fxTarget) : null; const cp = Array.isArray(cpa) ? cpa[0] : cpa; if (cp && BY[cp] && BY[cp].cat) stripCat = BY[cp].cat;
+      const lc = lutCur(i, st.fxTarget); const lp = BY['lut:' + (lc || 'none')]; if (lp) fltCat = lp.cat;
     }
     wantReveal = true; render();
   }
   function render() {
     const tb = $('#tbFx'); if (tb && !tb.classList.contains('hide') && tb.offsetParent) keep(tb, () => { tb.innerHTML = ''; gallery(tb); });
     const tt = $('#tbTrans'); if (tt && !tt.classList.contains('hide') && tt.offsetParent) keep(tt, () => { tt.innerHTML = ''; transGallery(tt); });
-    if (wantReveal) { wantReveal = false; requestAnimationFrame(() => { [tb, tt, $('#fxdockBody')].forEach((c) => { if (c && c.offsetParent) scrollToSel(c); }); }); }
-    const dk = $('#fxdockBody'); if (dk && !$('#fxdock').classList.contains('hide')) keep(dk, () => { dk.innerHTML = ''; if (st.dockMode === 'trans') transGallery(dk, true); else strip(dk); });
+    const tf = $('#tbFilter'); if (tf && !tf.classList.contains('hide') && tf.offsetParent) keep(tf, () => { tf.innerHTML = ''; filterGallery(tf); });
+    if (wantReveal) { wantReveal = false; requestAnimationFrame(() => { [tb, tt, tf, $('#fxdockBody')].forEach((c) => { if (c && c.offsetParent) scrollToSel(c); }); }); }
+    const dk = $('#fxdockBody'); if (dk && !$('#fxdock').classList.contains('hide')) keep(dk, () => { dk.innerHTML = ''; if (st.dockMode === 'trans') transGallery(dk, true); else if (st.dockMode === 'filter') filterStrip(dk); else strip(dk); });
     if (st.sel && ((st.sel.type === 'slot' && st.inspTab === 'fx') || st.sel.type === 'trans')) renderInspector();
   }
   function srcChanged() { R.srcKey = ''; R.pairKey = null; }
@@ -5962,13 +6064,13 @@ function init() {
   syncPicks();
   PLAY.setup($('#gl'));
   PLAY.P.onTime = onTime; PLAY.P.onEnd = () => playIcon(false);
-  TL.init($('#tl'), st, { manualEdgeStart, manualEdgeMove, manualTrimStart, openTrans, select: selectFromTL, seek: (t) => { PLAY.seek(t); }, swap: (a, b) => (st.plan && st.plan.manual ? manualMove(a, b) : swapSlots(a, b)), snapshot, titlesChanged, rangeChanged, pause: () => togglePlay(false), zoomed: syncZoom, drawn: () => syncMute(), edgeMove, edgeDone });
+  TL.init($('#tl'), st, { manualEdgeStart, manualEdgeMove, manualTrimStart, openTrans, select: selectFromTL, seek: (t) => { PLAY.seek(t); }, swap: (a, b) => (st.plan && st.plan.manual ? manualMove(a, b) : swapSlots(a, b)), snapshot, titlesChanged, audChanged: (final, snap) => { if (final) { if (snap) { st.undo.push(snap); st.redo = []; } afterEdit(true); if (PLAY.P.playing) { togglePlay(false); togglePlay(true); } } }, rangeChanged, pause: () => togglePlay(false), zoomed: syncZoom, drawn: () => syncMute(), edgeMove, edgeDone });
   renderEdbar();
   // nút loa đầu thanh video: tắt/bật toàn bộ âm thanh gốc
   const bm = el('button', { id: 'bMuteAll', class: 'tlmute', title: 'Tắt / bật toàn bộ âm thanh gốc', onclick: () => { if (!st.plan) return; commit(() => { st.plan.settings.muteOrig = !st.plan.settings.muteOrig; }, false); syncMute(); toast(st.plan.settings.muteOrig ? 'Đã tắt toàn bộ âm thanh gốc' : 'Đã bật âm thanh gốc'); } });
   $('#tlbox').append(bm); syncMute();
   addZoomCtl(); placeTransport(); try { const mq = window.matchMedia('(max-width: 820px)'); mq.addEventListener ? mq.addEventListener('change', placeTransport) : mq.addListener(placeTransport); } catch (_) {}
-  GZ.init($('#ov'), st, { select: (x) => (x && x.type === 'slot' && !(st.sel && st.sel.type === 'slot' && st.sel.i === x.i) ? selectFromTL(x) : select(x)), snapshot, changed: (final, snap) => { if (final) { if (snap) { st.undo.push(snap); st.redo = []; } afterEdit(true); } else { PLAY.refresh(); } }, pause: () => togglePlay(false) });
+  GZ.init($('#ov'), st, { titleTap: (id) => { if (isMobile()) { select({ type: 'title', id }); mobile(null); mobile('edit'); } }, select: (x) => (x && x.type === 'slot' && !(st.sel && st.sel.type === 'slot' && st.sel.i === x.i) ? selectFromTL(x) : select(x)), snapshot, changed: (final, snap) => { if (final) { if (snap) { st.undo.push(snap); st.redo = []; } afterEdit(true); } else { PLAY.refresh(); } }, pause: () => togglePlay(false) });
   bind(); renderLib(); renderMusicTab(); renderTextTab(); renderInspector(); layout(); updateEmpty();
   window.addEventListener('resize', () => { layout(); TL.draw(); });
   if (window.HV_CRASH) { // lần trước trang bị đóng đột ngột: báo bước đã sập và chuyển sang chế độ nhẹ
@@ -6018,8 +6120,10 @@ function bind() {
   };
   $('#bRebuildRange').onclick = () => build(false);
   $$('#mobnav button[data-m]').forEach((b) => (b.onclick = () => mobile(b.dataset.m)));
-  const MA = { split: () => splitAtPlayhead(), del: () => deleteSlot(curSlot()), speed: () => openSlotTab('speed'), audio: () => { if (st.sel && st.sel.type === 'music') { togglePlay(false); renderInspector(); mobile(null); mobile('edit'); } else openSlotTab('audio'); }, filter: () => openSlotTab('color'), frame: () => openSlotTab('frame'), swap: () => openSlotTab('clip') };
-  $$('#mobnav button[data-a]').forEach((b) => (b.onclick = () => { if (st.plan && !b.disabled) MA[b.dataset.a](); }));
+  const MA = { back: () => { mobile(null); select(null); }, textedit: () => { mobile(null); mobile('edit'); },
+    split: () => (st.sel && st.sel.type === 'music' ? AUD.split() : splitAtPlayhead()),
+    del: () => (st.sel && st.sel.type === 'music' ? AUD.del() : st.sel && st.sel.type === 'title' ? delTitle(st.sel.id) : st.sel && st.sel.type === 'sfx' ? commit(() => { st.plan.sfx.splice(st.sel.k, 1); st.sel = null; }) : deleteSlot(curSlot())), speed: () => (st.sel && st.sel.type === 'music' ? AUD.panel('speed') : openSlotTab('speed')), audio: () => { if (st.sel && st.sel.type === 'music') AUD.panel('vol'); else openSlotTab('audio'); }, filter: () => openSlotTab('color'), frame: () => openSlotTab('frame'), swap: () => openSlotTab('clip') };
+  $$('#mobnav button[data-a]').forEach((b) => (b.onclick = () => { if ((st.plan || b.dataset.a === 'back') && !b.disabled && MA[b.dataset.a]) MA[b.dataset.a](); }));
   $$('.sheet-grip').forEach((g) => (g.onclick = () => mobile(null)));
   // nút ✕ đóng bảng ở góc phải mỗi bảng trên điện thoại
   $$('.sheet-grip').forEach((g) => { const x = el('button', { class: 'sheet-x', title: 'Đóng', 'aria-label': 'Đóng', onclick: (e) => { e.stopPropagation(); mobile(null); } }, '✕'); g.parentNode.insertBefore(x, g); });
@@ -6038,18 +6142,18 @@ function bind() {
 
 function mobile(which) {
   if (which === 'settings') { showSettings(); return; }
-  if (which === 'edit' && st.sel && (st.sel.type === 'trans' || st.sel.type === 'music' || st.sel.type === 'sfx')) { st.sel = null; renderInspector(); TL.draw(); }
+  if (which === 'edit' && st.sel && st.sel.type === 'trans') { st.sel = null; renderInspector(); TL.draw(); }
   if (which && $('#mobnav button.on') && $('#mobnav button.on').dataset.m === which) which = null; // bấm lại thì đóng
-  const lib = ['media', 'music', 'text'].includes(which); if (which === 'fx' || which === 'trans') st.dockMode = which;
+  const lib = ['media', 'music', 'text'].includes(which); const dockW = which === 'fx' || which === 'trans' || which === 'filter'; if (dockW) st.dockMode = which;
   $$('#mobnav button[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === which));
   $('#lib').classList.toggle('open', !!which && lib);
   $('#insp').classList.toggle('open', which === 'edit');
-  $('#fxdock').classList.toggle('hide', which !== 'fx' && which !== 'trans'); $('#fxdock').classList.toggle('tall', which === 'trans');
-  document.body.classList.toggle('docked', which === 'fx' || which === 'trans'); document.body.classList.toggle('docked-tall', which === 'trans');
+  $('#fxdock').classList.toggle('hide', !dockW); $('#fxdock').classList.toggle('tall', which === 'trans');
+  document.body.classList.toggle('docked', dockW); document.body.classList.toggle('docked-tall', which === 'trans');
   requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); if (typeof TL !== 'undefined' && TL.draw) TL.draw(); });
   if (which && lib) libTab(which);
-  if (which === 'fx' && st.plan && st.sel && st.sel.type === 'slot') st.fxTarget = 'slot';
-  if (which === 'fx' || which === 'trans') FX.reveal();
+  if ((which === 'fx' || which === 'filter') && st.plan) st.fxTarget = st.sel && st.sel.type === 'slot' ? 'slot' : which === 'filter' ? 'all' : st.fxTarget;
+  if (dockW) FX.reveal();
 }
 function setDurOption(sec) {
   const sel = $('#selDur'); let o = [...sel.options].find((x) => x.value === String(sec));
@@ -6126,8 +6230,8 @@ function showGuide() {
 }
 function libTab(t) {
   $$('#libTabs .tab').forEach((x) => x.classList.toggle('sel', x.dataset.t === t));
-  ['media', 'music', 'text', 'fx', 'trans'].forEach((k) => $('#tb' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hide', t !== k));
-  if (t === 'fx' || t === 'trans') FX.render();
+  ['media', 'music', 'text', 'fx', 'trans', 'filter'].forEach((k) => $('#tb' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hide', t !== k));
+  if (t === 'fx' || t === 'trans' || t === 'filter') FX.render();
 }
 function playIcon(on) { $('#bPlay').innerHTML = ic(on ? 'pause' : 'play', 20); }
 function listenUi(on) { const b = $('#bListen'); b.innerHTML = ic(on ? 'stop' : 'listen', 16) + `<span class="t">${on ? 'Dừng nghe' : 'Nghe đoạn chọn'}</span>`; }
@@ -6627,7 +6731,8 @@ const HVSubs = (() => {
   const rrect = (g, x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
   function draw(g, W, H, T, p) {
     const S = st.subs; if (!S || S.on === false || !S.words || !S.words.length || !p || !p.music) return;
-    const mt = p.music.start + T + (capture.on ? previewLead() : 0); const Ls = lines();
+    const TL0 = T + (capture.on ? previewLead() : 0); const mt0 = p.audioSegs ? AUD.srcAt(TL0) : p.music.start + TL0; if (mt0 == null) return; // âm thanh đã tách/dời: phụ đề theo đoạn âm thanh
+    const mt = mt0; const Ls = lines();
     const ln = Ls.find((l) => mt >= l.from && mt < l.show); if (!ln) { if (capture.on) capture.box = null; return; }
     const mode = S.mode || 'karaoke'; const hi = S.color || '#FFD84D'; const D = S.deco || {};
     const base = Math.round(Math.min(W, H * 0.75) * 0.066 * (S.size || 1));
@@ -7028,7 +7133,8 @@ const HVSubs = (() => {
   function tl(g, X, y, h, rr) {
     const S = st.subs; if (!S || S.on === false) return;
     g.fillStyle = 'rgba(255,216,77,.7)';
-    for (const ln of lines()) { const x = X(ln.start), w = Math.max(3, X(ln.end) - x); rr(g, x, y + 1, w, Math.max(3, h - 2), 3); g.fill(); }
+    const p = st.plan; const map = (t) => { if (!p || !p.audioSegs) return t; const v = AUD.toVideo(t); return v == null ? null : p.music.start + v; };
+    for (const ln of lines()) { const xa = map(ln.start), xb = map(ln.end); if (xa == null || xb == null) continue; const x = X(xa), w = Math.max(3, X(xb) - x); rr(g, x, y + 1, w, Math.max(3, h - 2), 3); g.fill(); }
   }
   return { transcribe, draw, panel, stylePanel, lines, tl, MODELS, clean, autoRun, autoOn, capture, hit, editAt, setLineText, alignLyrics, lyricTokens, fromSrt, toSrt };
 })();
@@ -7170,22 +7276,31 @@ function commit(fn, structural) { pushUndo(); fn(); if (structural !== false) PL
 function afterEdit(full) { PLAY.refresh(); TL.draw(); GZ.draw(); syncMute(); if (full) { renderInspector(); updateEmpty(); saveSoon(); renderEdbar(); } }
 function titlesChanged(final, snap) { if (final) { if (snap) { st.undo.push(snap); st.redo = []; } afterEdit(true); } else { GZ.draw(); } }
 
-function select(s) { st.sel = s; syncMobAct(); renderInspector(); TL.draw(); GZ.draw(); FX.srcChanged(); FX.render(); if (s && isMobile() && $('#insp').classList.contains('open') === false && s.type !== 'music') {} }
+function select(s) { st.sel = s; syncMobAct(); try { renderEdbar(); } catch (_) {} renderInspector(); TL.draw(); GZ.draw(); FX.srcChanged(); FX.render(); if (s && isMobile() && $('#insp').classList.contains('open') === false && s.type !== 'music') {} }
 
 // ---------- công cụ chỉnh sửa thủ công: tách, xóa, cắt mép, tốc độ ----------
 function curSlot() { if (!st.plan) return -1; if (st.sel && st.sel.type === 'slot' && st.plan.slots[st.sel.i]) return st.sel.i; return PLAY.findSlot(PLAY.P.T || 0); }
 // menu dưới cùng (điện thoại): Xóa mờ khi chỉ còn 1 đoạn, “Thay” chỉ hiện khi đang chọn một đoạn ảnh/video
+// thanh công cụ dưới theo ngữ cảnh (như CapCut): chưa chọn gì = công cụ chính; chọn ảnh/video, âm thanh, chữ, chỗ chuyển cảnh = công cụ của đối tượng đó
+function mobCtx() {
+  const s = st.sel; if (!s || !st.plan) return 'main';
+  if (s.type === 'slot') return 'slot'; if (s.type === 'music' || s.type === 'audseg') return 'music';
+  if (s.type === 'title') return 'title'; if (s.type === 'trans') return 'trans'; if (s.type === 'subs') return 'subs'; if (s.type === 'sfx') return 'sfx'; return 'main';
+}
 function syncMobAct() {
-  const has = !!st.plan, one = !has || st.plan.slots.length < 2;
-  $$('#mobnav button[data-a]').forEach((b) => { const a = b.dataset.a; b.disabled = !has || (a === 'del' && one); });
-  const sw = $('#mobnav button[data-a=swap]'); if (sw) sw.classList.toggle('hide', !(has && st.sel && st.sel.type === 'slot'));
-  const au = $('#mobnav button[data-a=audio]'); if (au) { const on = has && st.sel && (st.sel.type === 'slot' || st.sel.type === 'music'); au.classList.toggle('hide', !on); au.disabled = !on; }
+  const has = !!st.plan, one = !has || st.plan.slots.length < 2; const ctx = mobCtx();
+  const slotAudio = ctx === 'slot' && st.plan.slots[st.sel.i] && !st.plan.slots[st.sel.i].clip.isImage && st.plan.slots[st.sel.i].clip.hasAudio;
+  $$('#mobnav button').forEach((b) => { const c = (b.dataset.ctx || 'main').split(' '); const vis = c.includes(ctx) || (slotAudio && c.includes('slot-audio')); b.classList.toggle('ctxhide', !vis); });
+  $$('#mobnav .msep').forEach((x) => x.remove());
+  $$('#mobnav button[data-a]').forEach((b) => { const a = b.dataset.a; b.disabled = a !== 'back' && (!has || (a === 'del' && ctx === 'slot' && one)); });
+  // bảng đang mở không thuộc ngữ cảnh mới thì đóng
+  const on = $('#mobnav button.on'); if (on && on.classList.contains('ctxhide')) mobile(null);
 }
 function renderEdbar() {
   syncMobAct();
   const b = $('#edbar'); b.innerHTML = ''; if (!st.plan) return;
   const btn = (icn, t, fn, dis) => el('button', { title: t, disabled: !!dis, onclick: fn }, icEl(icn, 18), el('span', { class: 'lbl2' }, t));
-  b.append(btn('scissors', 'Tách', splitAtPlayhead), btn('trash', 'Xóa', () => deleteSlot(curSlot()), st.plan.slots.length < 2), el('span', { class: 'sep' }),
+  b.append(btn('scissors', 'Tách', () => (st.sel && st.sel.type === 'music' ? AUD.split() : splitAtPlayhead())), btn('trash', 'Xóa', () => (st.sel && st.sel.type === 'music' ? AUD.del() : st.sel && st.sel.type === 'title' ? delTitle(st.sel.id) : deleteSlot(curSlot())), st.plan.slots.length < 2 && !(st.sel && (st.sel.type === 'music' || st.sel.type === 'title'))), el('span', { class: 'sep' }),
     btn('speed', 'Tốc độ', () => openSlotTab('speed')), btn('palette', 'Điều chỉnh', () => openSlotTab('color')), btn('swap', 'Thay', () => openSlotTab('clip')), btn('volume', 'Âm lượng', () => openSlotTab('audio')));
 }
 function selectFromTL(x) {
@@ -7385,7 +7500,7 @@ function colorPanel(b, c, p) {
   const used = c.grade && Object.keys(c.grade).length;
   box.append(el('div', { class: 'row', style: 'margin-top:10px' },
     el('button', { class: 'btn small', onclick: () => commit(() => { delete c.grade; delete c.lut; }, false) }, 'Về mặc định'),
-    el('button', { class: 'btn small', onclick: () => commit(() => { p.slots.forEach((x) => { x.clip.lut = c.lut; x.clip.grade = c.grade ? JSON.parse(JSON.stringify(c.grade)) : undefined; }); toast('Đã áp dụng màu cho tất cả đoạn'); }, false) }, 'Áp dụng cho tất cả'),
+    el('button', { class: 'btn small', onclick: () => commit(() => { p.slots.forEach((x) => { x.clip.grade = c.grade ? JSON.parse(JSON.stringify(c.grade)) : undefined; }); toast('Đã áp dụng điều chỉnh cho tất cả ảnh/video'); }, false) }, 'Áp dụng cho tất cả ảnh/video'),
     used ? el('span', { class: 'meta', style: 'margin-left:auto' }, 'Đã chỉnh') : null));
   b.append(box);
 }
@@ -7512,7 +7627,7 @@ function slotPanel(b, i) {
       const cv = el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Đường cong tốc độ (tua nhanh ↔ chậm theo nhạc)'),
         chips([['', 'Không']].concat(Object.entries(SPEED_CURVES).map(([k, v]) => [k, v.vi])), kind, (k) => applySpeedCurve(i, k || null)),
         el('div', { class: 'meta' }, 'Montage / Hero / Bullet: tua nhanh rồi chậm hẳn đúng nhát nhạc mạnh nhất của đoạn, sau đó nhanh lại. Slow dưới 0.5× chỉ mượt với video quay 60 hình/giây.'));
-      b.append(sp, cv);
+      b.append(sp, cv, el('div', { class: 'grp' }, el('button', { class: 'btn small', onclick: () => commit(() => { const v = c.speed || 1; p.slots.forEach((x, j) => { if (x.clip.isImage || j === i) return; if (p.manual) return manualSpeed(j, v); if (s.velocity) return applySpeedCurve(j, s.velocity.kind || 'velocity', true); x.velocity = null; x.clip.speed = v; const shj = st.shotById[x.clip.shotId]; if (shj) fitClip(j, shj, x.clip.srcStart); }); toast('Đã áp tốc độ cho tất cả video'); }) }, 'Áp dụng cho tất cả video')));
     } else {
       if (p.manual) b.append(el('div', { class: 'grp' }, sl('Thời lượng ảnh', 0.3, 15, 0.1, s.dur, (v) => v.toFixed(1) + 's', null, (v) => commit(() => { s.dur = +v.toFixed(2); manualReflow(); })), el('button', { class: 'btn small', onclick: () => commit(() => { p.slots.forEach((x) => { if (x.clip.isImage) x.dur = s.dur; }); st.settings.imgDur = s.dur; manualReflow(); }) }, 'Áp cho mọi ảnh')));
       b.append(el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Ảnh tĩnh'), el('div', { class: 'meta' }, 'Ảnh không có tốc độ phát. Có thể giả lập nhanh – chậm bằng chuyển động:'),
@@ -7577,7 +7692,23 @@ function titlePanel(b, t) {
 }
 function musicPanel(b) {
   const p = st.plan; const TT = PLAY.duration(); const r = st.musicRange;
-  b.append(el('h4', {}, '♪ Nhạc nền'), el('div', { class: 'meta' }, st.musicName));
+  b.append(el('h4', {}, '♪ Âm thanh'), el('div', { class: 'meta' }, st.musicName));
+  // đoạn âm thanh đang chọn: tốc độ + âm lượng riêng, tách / xóa / khôi phục
+  { const cur = AUD.selSeg() || AUD.segs(p)[0];
+    if (cur) {
+      const pick = () => { const L = AUD.ensure(p); return L.find((q) => q.id === cur.id) || L[0]; };
+      const fitRate = (sg, r) => { const L = p.audioSegs; const nx = Math.min(1e9, ...L.filter((q) => q !== sg && q.at > sg.at).map((q) => q.at)); sg.rate = r; if (sg.at + (sg.b - sg.a) / r > nx) sg.b = +(sg.a + (nx - sg.at) * r).toFixed(3); const sd = st.music ? st.music.duration : sg.b; if (sg.b > sd) sg.b = sd; };
+      const rates = [0.5, 0.75, 1, 1.25, 1.5, 2];
+      const spd = el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Tốc độ đoạn âm thanh'), el('div', { class: 'chips' }, ...rates.map((r) => el('span', { class: 'c' + ((cur.rate || 1) === r ? ' sel' : ''), onclick: () => commit(() => { fitRate(pick(), r); }, false) }, r + 'x'))),
+        el('div', { class: 'meta' }, 'Nhanh / chậm làm giọng cao / trầm theo.'), el('button', { class: 'btn small', onclick: () => commit(() => { const r = cur.rate || 1; AUD.ensure(p).forEach((q) => fitRate(q, r)); }, false) }, 'Áp dụng cho tất cả đoạn âm thanh'));
+      const vol = el('div', { class: 'grp' }, sl('Âm lượng đoạn này', 0, 2, 0.05, cur.vol != null ? cur.vol : 1, (v) => Math.round(v * 100) + '%', null, (v) => commit(() => { pick().vol = v; }, false)),
+        el('button', { class: 'btn small', onclick: () => commit(() => { const v = cur.vol != null ? cur.vol : 1; AUD.ensure(p).forEach((q) => { q.vol = v; }); }, false) }, 'Áp dụng cho tất cả đoạn âm thanh'));
+      const ops = el('div', { class: 'grp row', style: 'flex-wrap:wrap;gap:6px' }, el('button', { class: 'btn small', onclick: () => AUD.split() }, icEl('scissors', 14), 'Tách tại đầu phát'), el('button', { class: 'btn small', onclick: () => AUD.del() }, icEl('trash', 14), 'Xóa đoạn'),
+        p.audioSegs ? el('button', { class: 'btn small', onclick: () => AUD.reset() }, 'Khôi phục âm thanh gốc') : null);
+      if (st.audKind === 'speed') b.append(spd, vol, ops); else b.append(vol, spd, ops);
+      b.append(el('div', { class: 'meta' }, 'Kéo đoạn âm thanh trên timeline để dời, kéo hai mép trắng để cắt bớt (sau khi đã tách).'));
+    } else b.append(el('div', { class: 'grp' }, el('div', { class: 'meta' }, 'Đã xóa hết âm thanh.'), el('button', { class: 'btn small', onclick: () => AUD.reset() }, 'Khôi phục âm thanh gốc')));
+  }
   b.append(el('div', { class: 'grp' }, sl('Âm lượng', 0, 1.5, 0.05, p.settings.musicVolume != null ? p.settings.musicVolume : 1, (v) => Math.round(v * 100) + '%', null, (v) => commit(() => { p.settings.musicVolume = v; }, false)),
     sl('Rõ dần', 0, Math.min(5, TT / 2), 0.1, p.music.fadeIn || 0, (v) => v.toFixed(1) + 's', null, (v) => commit(() => { p.music.fadeIn = v; }, false)),
     sl('Mờ dần', 0, Math.min(6, TT / 2), 0.1, p.music.fadeOut || 0, (v) => v.toFixed(1) + 's', null, (v) => commit(() => { p.music.fadeOut = v; }, false)),
