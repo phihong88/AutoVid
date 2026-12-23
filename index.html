@@ -332,7 +332,7 @@ body.manual #dirbar .acts { margin-left: auto; }
     <label class="pick"><span class="pl">Thể loại</span><span class="pv"></span><select id="selGenre" title="Thể loại video"></select></label>
     <label class="pick dur"><span class="pl">Độ dài</span><span class="pv"></span><select id="selDur" title="Độ dài video"><option value="15">15 giây</option><option value="30" selected>30 giây</option><option value="45">45 giây</option><option value="60">60 giây</option><option value="0">Cả bài</option></select></label>
   </div>
-  <textarea id="prompt" rows="1" spellcheck="false" placeholder="Ý tưởng: vd. mở đầu trượt mượt, cao trào giật nhịp + ảnh nổi 3D"></textarea>
+  <textarea id="prompt" rows="1" spellcheck="false" placeholder="Ý tưởng: vd. mở đầu trượt mượt, cao trào giật nhịp + bóng zoom"></textarea>
   <div class="acts">
     <button class="btn primary" id="bBuild"><span data-ic="wand"></span><span class="t">Tạo video</span></button>
     <button class="ib boxed" id="bVariant" title="Phương án khác" data-ic="shuffle"></button>
@@ -725,7 +725,7 @@ const FAM = {
     trans: ['whip-blur-left', 'whip-blur-right', 'whip-blur-up', 'zoom-blur', 'flash', 'tilt-panels'], peak: ['hit-flash', 'hit-rgb'],
     kw: ['shake', 'camera shake', 'bounce', 'bass', 'motion blur', 'mo chuyen dong', 'quay tay'], kwx: ['rung', 'lắc', 'rung lắc', 'lắc lư', 'nảy', 'nảy bass', 'giật lắc', 'rung giật'] },
   d3: { vi: 'Ảnh nổi 3D', e: 0.6, pattern: [2, 2, 4], trProb: 0.55, trDur: 0.35, photo: true, lut: 'vivid', title: 'mask-big',
-    packs: [['parallax3d'], ['parallax3d', 'hit-glow'], ['parallax3d', 'drift-diag'], ['zoom3d'], ['parallax3d', 'hit-flash'], ['zoom3d', 'radial-blur']],
+    packs: [['zoom3d'], ['zoom3d', 'hit-glow'], ['pull-back', 'hit-zoom'], ['kb-in', 'radial-blur'], ['zoom3d', 'radial-blur']],
     trans: ['zoom-blur', 'zoom-out-in', 'blur-zoom-out', 'circle-open', 'smoke-portal'], peak: ['hit-glow', 'radial-blur'],
     kw: ['3d', 'zoom 3d', 'anh noi', 'noi 3d', 'parallax', 'thi sai', 'chieu sau', 'bay xuyen', 'xuyen qua', 'tach nen', 'camera bay', '3d photo'] },
   slide: { vi: 'Trượt mượt', e: 0.4, style: 'chill', pattern: [2, 4], trProb: 0.9, trDur: 0.5, lut: 'teal-orange', title: 'cinematic',
@@ -815,7 +815,7 @@ function compose({ text = '', genre = null, music = {}, photoRatio = 0.5, faceRa
     const f = FAM[id]; let sc = 1 - Math.abs(f.e - E) * 1.2;                 // hợp năng lượng nhạc / ý tưởng
     sc += (GENRE_FAM[genre] ? (GENRE_FAM[genre][id] || -0.5) : 0.3) * 0.8;    // hợp thể loại (không hợp thì trừ)
     if (f.photo) sc += (photoRatio - 0.5) * 0.6;                              // ảnh tĩnh: ưu tiên 3D, polaroid
-    if (id === 'd3' || id === 'ghost') sc += faceRatio * 0.4;                 // có mặt người: ảnh nổi, bóng zoom đẹp
+    if (id === 'ghost') sc += faceRatio * 0.3;                 // có mặt người: ảnh nổi, bóng zoom đẹp
     if (P.w[id]) sc += 2.5 + P.w[id];                                         // được nhắc trong ý tưởng
     if (avoid.includes('tx-' + id)) sc -= 0.55;                               // lần trước vừa dùng → đổi cho khác
     sc += rand() * (P.variety === 0 ? 0.3 : 0.9);                             // độc đáo mỗi lần bấm
@@ -825,23 +825,27 @@ function compose({ text = '', genre = null, music = {}, photoRatio = 0.5, faceRa
   const rank = FAM_IDS.filter((id) => score[id] > -50).sort((a, b) => score[b] - score[a]);
   const soft = rank.filter((id) => FAM[id].style === 'chill' || FAM[id].e <= 0.62); const hard = E < 0.45 ? rank.filter((id) => FAM[id].e >= 0.35 && FAM[id].e <= 0.75 && !soft.slice(0, 1).includes(id)) : rank.filter((id) => FAM[id].e > 0.62);
   const named = rank.filter((id) => P.w[id]);
-  const nPeak = P.variety === 0 ? 1 : E > 0.6 || P.variety === 1 ? 3 : 2, nCalm = P.variety === 0 ? 1 : 2;
+  const nPeak = P.variety === 1 && named.length > 1 ? 2 : 1, nCalm = 1; // một video = một phong cách chủ đạo (+ một họ êm cho đoạn nhẹ)
   let peakF = [...new Set(named.filter((id) => hard.includes(id)).concat(hard))].slice(0, nPeak);
   let calmF = [...new Set(named.filter((id) => soft.includes(id)).concat(soft))].slice(0, nCalm);
   // chỉ nhắc họ êm (vd. "trượt mượt, nhật ký ảnh") → cao trào vẫn dùng họ êm nhưng nhịp nhanh hơn
   if (named.length && named.every((id) => soft.includes(id)) && P.energy == null) peakF = [...new Set(named.concat(peakF))].slice(0, nPeak);
   if (named.length && named.every((id) => hard.includes(id)) && E > 0.7) calmF = [...new Set(calmF.concat(named.slice(0, 1)))].slice(0, nCalm + 1);
   if (!peakF.length) peakF = rank.slice(0, 1); if (!calmF.length) calmF = rank.slice(-1);
+  // họ dẫn dắt quyết định tông màu + kiểu chữ cho cả video (đồng bộ, không mỗi đoạn một màu)
+  const lead = FAM[(E > 0.5 ? peakF[0] : calmF[0]) || rank[0]];
   const ids = []; const mk = (id, role) => {
     const f = FAM[id]; const rid = 'tx-' + id;
     // mỗi bộ hiệu ứng mượn thêm một điểm nhấn của họ đi kèm (kết hợp hiệu ứng), không trùng loại
     const mates = (role === 'peak' ? peakF : calmF).filter((x) => x !== id); const mate = mates.length ? FAM[mates[Math.floor(rand() * mates.length)]] : null;
-    const packs = f.packs.map((pk) => { const a = pk.slice(); if (mate && a.length < 3 && rand() < 0.45) { const m = mate.packs[Math.floor(rand() * mate.packs.length)].find((x) => !a.includes(x) && !/^(polaroid|collage4|frame-in|grid3|mirror2|slice-|stack2|hit-ghost)/.test(x) && !(a.some((y) => /^(polaroid|collage4|frame-in|grid3|mirror2|slice-|hit-ghost)/.test(y)) && /^(parallax3d|zoom3d)/.test(x))); if (m) a.push(m); } return a; });
+    const packs = f.packs.map((pk) => { const a = pk.slice(); if (mate && a.length < 2 && rand() < 0.15) { const m = mate.packs[Math.floor(rand() * mate.packs.length)].find((x) => !a.includes(x) && !/^(polaroid|collage4|frame-in|grid3|mirror2|slice-|stack2|hit-ghost)/.test(x) && !(a.some((y) => /^(polaroid|collage4|frame-in|grid3|mirror2|slice-|hit-ghost)/.test(y)) && /^(parallax3d|zoom3d)/.test(x))); if (m) a.push(m); } return a; });
     // xáo thứ tự để mỗi lần dựng mở bằng một bộ khác
     for (let i = packs.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [packs[i], packs[j]] = [packs[j], packs[i]]; }
+    packs.splice(3); // chỉ 3 bộ hiệu ứng lặp lại cho cả video → có "chữ ký" riêng, không rối
+    const tr = f.trans.slice(); for (let i = tr.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [tr[i], tr[j]] = [tr[j], tr[i]]; }
     const style = role === 'peak' && E > 0.5 ? (f.style === 'chill' ? 'energetic' : 'energetic') : f.style || (f.e <= 0.62 ? 'chill' : 'energetic');
     const pattern = role === 'peak' && f.style === 'chill' ? [2] : f.pattern;
-    const r = Object.assign({ id: rid, vi: f.vi, calm: 2, order: 'rand', gfx: [], title: 'kinetic', kw: [], peak: [] }, f, { id: rid, style, pattern, packs, trans: f.trans.slice(), synth: true, fam: id });
+    const r = Object.assign({ id: rid, vi: f.vi, calm: 2, order: 'rand', gfx: [], title: 'kinetic', kw: [], peak: [] }, f, { id: rid, style, pattern, packs, trans: tr.slice(0, 2), peak: (f.peak || []).slice(0, 1), synth: true, fam: id }, lead ? { lut: lead.lut, title: lead.title, gfx: lead.gfx || [] } : {});
     BY[rid] = r; if (!ids.includes(rid)) ids.push(rid);
   };
   calmF.forEach((id) => mk(id, 'calm')); peakF.forEach((id) => mk(id, 'peak'));
@@ -1580,6 +1584,10 @@ const BEAT_PACKS = [
 const PEAK_EXTRA = ['hit-flash', 'hit-rgb', 'hit-shake', 'hit-blur', 'hit-negate', 'hit-leak', 'hit-slice'];
 function planTrendFx(slots, music, platform, pools, rand, dir) {
   let prev = -1;
+  // cả video dùng chung 2 bộ nhát nhạc nhẹ + 1 điểm nhấn cao trào (đồng bộ, không mỗi cảnh một kiểu)
+  const SIG = [['hit-zoom'], ['hit-zoomout'], ['hit-flash', 'hit-zoom'], ['hit-glow', 'hit-zoom'], ['hit-leak', 'hit-zoom'], ['hit-shake', 'hit-zoom']];
+  const sig = []; while (sig.length < 2) { const x = SIG[Math.floor(rand() * SIG.length)]; if (!sig.includes(x)) sig.push(x); }
+  const peakX = ['hit-flash', 'hit-leak', 'hit-shake'][Math.floor(rand() * 3)];
   slots.forEach((s, k) => {
     const fx = new Set(s.effects); const peak = s.section === 'drop' || s.section === 'chorus' || s.section === 'build';
     // luôn có một nhát ngay điểm cắt để mỗi lần đổi cảnh đều "giật"
@@ -1587,11 +1595,10 @@ function planTrendFx(slots, music, platform, pools, rand, dir) {
     // thêm các phách còn thiếu để ảnh tĩnh cũng nhún theo từng phách
     for (const b of music.beats || []) { if (b < s.t0 + 0.04 || b >= s.t1 - 0.06) continue; const t = +(b - s.t0).toFixed(3); if (!s.hits.some((h) => Math.abs(h.t - t) < 0.1)) s.hits.push({ t, s: 0.55 }); }
     s.hits.sort((x, y) => x.t - y.t);
-    ['pulse', 'zoom-bounce', 'beat-flash', 'strobe', 'punch', 'kb-in', 'kb-out', 'drift'].forEach((f) => fx.delete(f));
-    let pi; do { pi = Math.floor(rand() * BEAT_PACKS.length); } while (pi === prev && BEAT_PACKS.length > 1);
-    prev = pi;
-    BEAT_PACKS[pi].forEach((f) => fx.add(f));
-    if (peak && (dir && dir.trend ? rand() < 0.55 : rand() < 0.3)) fx.add(PEAK_EXTRA[Math.floor(rand() * PEAK_EXTRA.length)]);
+    // cảnh đã có hiệu ứng theo nhát của phong cách chính: giữ nguyên cho đồng bộ; chưa có thì thêm bộ nhát nhạc chung của video
+    const hasHit = [...fx].some((f) => /^hit-|heartbeat|zoom3d|collage4|slice-|card-hop|kaleido|cs-/.test(f));
+    if (!hasHit) { ['pulse', 'zoom-bounce', 'beat-flash', 'strobe', 'punch', 'kb-in', 'kb-out', 'drift'].forEach((f) => fx.delete(f)); const pi = (prev + 1) % sig.length; prev = pi; sig[pi].forEach((f) => fx.add(f)); }
+    if (peak && fx.size < 3 && rand() < (dir && dir.trend ? 0.4 : 0.2)) fx.add(peakX);
     if (s.velocity && s.velocity.kind === 'freeze') { fx.add('hit-flash'); fx.add('freeze-zoom'); }
     if (s.velocity) fx.delete('slowmo');
     s.effects = Array.from(fx);
@@ -1853,6 +1860,7 @@ function build(music, shots, opts = {}) {
   vidClean();
   if (opts.harmonize !== false) harmonize(slots, music, opts, rand, recipeFor || (recipe ? () => recipe : null), Object.fromEntries(shots.map((x) => [x.id, x])), pools);
   if (opts.effectAmount !== 0 && opts.diversify !== false) diversify(slots, rand, recipeFor || (recipe ? () => recipe : null));
+  if (opts.unify !== false) unifyFx(slots);
   vidClean();
   slots.forEach((s) => { if (s.velocity) s.effects = s.effects.filter((f) => f !== 'slowmo'); });
   slots.forEach((s) => { s.audio = { orig: opts.origAudio && s.clip.hasAudio && !s.velocity ? opts.origAudio : 0, music: 1 }; });
@@ -1867,6 +1875,24 @@ function build(music, shots, opts = {}) {
     output: out, music: { file: opts.musicFile, start: +win.start.toFixed(3), end: +win.end.toFixed(3), fadeIn: win.fadeIn, fadeOut: win.fadeOut, bpm: music.bpm },
     slots, sfx,
   };
+}
+
+// ---------- Đồng bộ hiệu ứng cả video: ít kiểu, lặp lại có chủ đích, mỗi cảnh tối đa 2 hiệu ứng ----------
+function unifyFx(slots) {
+  const MOVE = new Set(['kb-in', 'kb-out', 'drift', 'drift-diag', 'breathe', 'sway', 'pull-back', 'pan-film', 'orbit', 'swing']);
+  const BG = new Set(['grain', 'vignette', 'sharpen', 'bw', 'flicker', 'freeze-zoom', 'slowmo', 'fast', 'blur-bg']);
+  const isHit = (f) => /^hit-|^heartbeat$|^zoom-bounce$|^radial-blur$/.test(f);
+  const top = (pred, n) => { const c = {}; slots.forEach((s) => (s.effects || []).forEach((f) => { if (pred(f)) c[f] = (c[f] || 0) + 1; })); return Object.keys(c).sort((a, b) => c[b] - c[a]).slice(0, n); };
+  const moves = top((f) => MOVE.has(f), 2), hits = top(isHit, 3);
+  const rank = (f) => (FX_SIGN.has(f) ? 0 : isHit(f) ? 1 : MOVE.has(f) ? 3 : 2);
+  slots.forEach((s) => {
+    if (s.lockFx || !s.effects || !s.effects.length) return;
+    let e = s.effects.map((f) => (MOVE.has(f) && moves.length && !moves.includes(f) ? moves[0] : isHit(f) && hits.length && !hits.includes(f) && !(f === 'hit-flash' && s.velocity) ? hits[0] : f));
+    e = [...new Set(e)];
+    if (e.some((f) => FX_SIGN.has(f))) e = e.filter((f) => !MOVE.has(f)); // hiệu ứng ghép/3D đã tự chuyển động
+    const main = e.filter((f) => !BG.has(f)).sort((a, b) => rank(a) - rank(b)).slice(0, 2);
+    s.effects = main.concat(e.filter((f) => BG.has(f)));
+  });
 }
 
 // ---------- Chữ tiêu đề động mặc định theo thể loại ----------
@@ -4152,7 +4178,7 @@ void main(){
   }
   function layerParams(o) {
     // o: { slot, clip, src(dims), t (giây trong đoạn, tính cả nửa chuyển cảnh), L, hIn, dIn, dOut, eIn, eOut, W, H, beat, globalLut, index }
-    const { clip: c, W, H } = o; const s = o.slot; const fx = new Set(s.effects || []); const t = o.t, L = o.L;
+    const { clip: c, W, H } = o; const s = o.slot; const fx = new Set(s.effects || []); fx.delete('parallax3d'); // đã bỏ (vòng tròn quanh mặt) — dự án cũ cũng không hiện const t = o.t, L = o.L;
     const hits = (s.hits || []).map((h) => ({ t: h.t + o.hIn, s: h.s })).filter((h) => h.t < L - 0.03).slice(0, 12);
     const decay = (A, k) => hits.reduce((a, h) => a + (t >= h.t ? A * (0.55 + 0.45 * h.s) * pulse(t - h.t, k) : 0), 0);
     const inWin = (d) => hits.some((h) => t >= h.t && t <= h.t + d);
@@ -5289,10 +5315,6 @@ const FX = (() => {
     P('amban', 'Âm bản', 'shake', ['hit-negate', 'hit-shake']),
     P('rgbmanh', 'RGB mạnh', 'shake', ['rgb-heavy', 'hit-zoom']),
     // Ảnh nổi 3D (3D Zoom / 3D Photo / Parallax)
-    P('noi3d', 'Ảnh nổi 3D', 'd3', ['parallax3d']),
-    P('noi3dsang', 'Nổi 3D phát sáng', 'd3', ['parallax3d', 'hit-glow']),
-    P('noi3dflash', 'Nổi 3D nháy', 'd3', ['parallax3d', 'hit-flash']),
-    P('noi3dtroi', 'Nổi 3D trôi', 'd3', ['parallax3d', 'drift-diag']),
     P('zoom3d', 'Bay xuyên ảnh', 'd3', ['zoom3d']),
     P('laovao', 'Lao vào 3D', 'd3', ['zoom3d', 'radial-blur']),
     // Trượt mượt (Smooth / Seamless)
