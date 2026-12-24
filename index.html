@@ -221,12 +221,12 @@ textarea.tt { width: 100%; min-height: 60px; resize: vertical; }
   .sheet.open { transform: none; visibility: visible; } .sheet.short { height: 44vh; }
   .sheet-grip { display: block; width: 44px; height: 5px; border-radius: 3px; background: #55555b; margin: 2px auto 0; flex: none; cursor: grab; padding: 8px 60px; background-clip: content-box; box-sizing: content-box; touch-action: none; }
   .sheet.dragging, #fxdock.dragging { transition: none; }
-  #lib.compact #tbMedia { display: flex; gap: 8px; align-items: stretch; }
-  #lib.compact #tbMedia .drop { flex: none; width: calc(var(--tileH, 90px) * 0.8); height: var(--tileH, 90px); margin: 0; padding: 4px; justify-content: center; font-size: 0; gap: 0; }
+  #lib.compact #tbMedia { display: grid; grid-template-columns: repeat(auto-fill, var(--tileW, 70px)); grid-auto-rows: var(--tileH, 94px); gap: 6px; justify-content: start; align-content: start; }
+  #lib.compact #mediaGrid { display: contents; }
+  #lib.compact #tbMedia .drop { width: auto; height: auto; margin: 0; padding: 4px; justify-content: center; font-size: 0; gap: 0; }
   #lib.compact #tbMedia .drop * { font-size: 11px; } #lib.compact #tbMedia .drop b, #lib.compact #tbMedia .drop small, #lib.compact #tbMedia .drop .sub { display: none; }
   #lib.compact #tbMedia .an { display: none; }
-  #lib.compact #mediaGrid { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; flex: 1; min-width: 0; scrollbar-width: none; }
-  #lib.compact #mediaGrid .mi { flex: none; height: var(--tileH, 90px); width: auto; aspect-ratio: 3/4; background: #0d0d0f; }
+  #lib.compact #mediaGrid .mi { width: auto; height: auto; aspect-ratio: auto; background: #0d0d0f; }
   #lib.compact #mediaGrid .mi img { object-fit: contain; }
   #lib.compact #mediaGrid .mi .b { display: none; }
   .seg.tpseg { display: none; } .tpbox, .tpbox > .grp { border-top: 0; padding-top: 2px; }
@@ -288,6 +288,8 @@ details.adv summary { cursor: pointer; color: var(--text2); font-size: 12.5px; m
   .hscroll { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; gap: 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; } .hscroll::-webkit-scrollbar { display: none; }
   .hscroll > * { flex: none !important; white-space: nowrap; } #tbMusic .hscroll .btn { padding: 6px 11px; font-size: 12.5px; } #tbMusic .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #tbMusic .chips::-webkit-scrollbar { display: none; } #tbMusic .chips .c { flex: none; }
   #mobnav .mback span:first-child { color: var(--text); } #mobnav button.ctxhide { display: none !important; }
+  #mobnav { padding-left: 12px; padding-right: 12px; justify-content: flex-start; } #mobnav.fit { justify-content: space-evenly; }
+  #mobnav button { flex: 0 0 auto; min-width: 58px; max-width: 120px; padding: 0 6px; } #mobnav.fit button { flex: 1 1 0; }
   #mobnav .mset { position: sticky; right: 0; background: var(--bg); box-shadow: -10px 0 12px var(--bg); z-index: 2; } /* Cài đặt luôn ở góc phải */
   #tc { width: 96px; min-width: 96px; max-width: 96px; overflow: hidden; white-space: nowrap; text-align: left; font-size: 11.5px; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; contain: layout paint; }
   #edbar { min-width: 0; width: 100%; border-left: 1px solid var(--line2); padding-left: 6px; }
@@ -421,7 +423,7 @@ body.manual #dirbar .acts { margin-left: auto; }
   <button data-m="music" data-ctx="main"><span data-ic="music"></span><span>Âm thanh</span></button>
   <button data-m="text" data-ctx="main"><span data-ic="text"></span><span>Văn bản</span></button>
   <button data-a="split" data-ctx="slot music"><span data-ic="scissors"></span><span>Tách</span></button>
-  <button data-a="del" data-ctx="slot music sfx"><span data-ic="trash"></span><span>Xóa</span></button>
+  <button data-a="del" data-ctx="slot music sfx title"><span data-ic="trash"></span><span>Xóa</span></button>
   <button data-a="speed" data-ctx="slot music"><span data-ic="speed"></span><span>Tốc độ</span></button>
   <button data-a="audio" data-ctx="music slot-audio"><span data-ic="volume"></span><span>Âm lượng</span></button>
   <button data-a="tx-edit" data-ctx="title"><span data-ic="text"></span><span>Văn bản</span></button>
@@ -5208,7 +5210,7 @@ const GZ = (() => {
   }
   const corners = (b) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => { const x = sx * b.w / 2, y = sy * b.h / 2; return [b.cx + x * Math.cos(b.rot) - y * Math.sin(b.rot), b.cy + x * Math.sin(b.rot) + y * Math.cos(b.rot)]; });
   const sideHandles = (b) => [-1, 1].map((sx) => { const x = sx * b.w / 2; return [b.cx + x * Math.cos(b.rot), b.cy + x * Math.sin(b.rot)]; });
-  const rotHandle = (b) => { const d = b.h / 2 + 34 / dims().k; return [b.cx + d * Math.sin(b.rot), b.cy - d * Math.cos(b.rot)]; };
+  const rotHandle = (b) => { const d = b.h / 2 + (b.type === 'title' ? 26 : 34) / dims().k; return [b.cx + d * Math.sin(b.rot), b.cy - d * Math.cos(b.rot)]; };
 
   // vẽ chữ (xem trực tiếp) + khung chỉnh
   function draw() {
@@ -5226,11 +5228,16 @@ const GZ = (() => {
     g.strokeStyle = '#f2f2f3'; g.lineWidth = 2 * k; g.setLineDash(b.type === 'title' ? [7 * k, 5 * k] : []);
     g.beginPath(); cs.forEach(([x, y], q) => (q ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); g.setLineDash([]);
     g.fillStyle = '#fff'; g.strokeStyle = '#f2f2f3';
-    cs.forEach(([x, y], q) => { if (b.type === 'title' && q === 0) return; g.beginPath(); g.arc(x, y, 9 * k, 0, 7); g.fill(); g.stroke(); });
-    if (b.type === 'title') { // góc trái trên: nút xóa; giữa hai cạnh bên: kéo giãn / thu hẹp khung chữ
-      const [dx0, dy0] = cs[0]; g.fillStyle = '#e03131'; g.beginPath(); g.arc(dx0, dy0, 11 * k, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(dx0 - 4 * k, dy0 - 4 * k); g.lineTo(dx0 + 4 * k, dy0 + 4 * k); g.moveTo(dx0 + 4 * k, dy0 - 4 * k); g.lineTo(dx0 - 4 * k, dy0 + 4 * k); g.stroke();
-      g.fillStyle = '#fff'; for (const [x, y] of sideHandles(b)) { g.save(); g.translate(x, y); g.rotate(b.rot); g.beginPath(); g.roundRect(-4 * k, -11 * k, 8 * k, 22 * k, 4 * k); g.fill(); g.restore(); }
-      g.strokeStyle = '#f2f2f3'; g.fillStyle = '#fff'; }
+    if (b.type !== 'title') cs.forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 9 * k, 0, 7); g.fill(); g.stroke(); });
+    if (b.type === 'title') { // chữ: ✕ góc trái trên · chấm nhỏ góc phải dưới kéo đa chiều · móc xoay mảnh phía trên
+      const [dx0, dy0] = cs[0]; g.fillStyle = '#e03131'; g.beginPath(); g.arc(dx0, dy0, 9 * k, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.6 * k; g.beginPath(); g.moveTo(dx0 - 3.2 * k, dy0 - 3.2 * k); g.lineTo(dx0 + 3.2 * k, dy0 + 3.2 * k); g.moveTo(dx0 + 3.2 * k, dy0 - 3.2 * k); g.lineTo(dx0 - 3.2 * k, dy0 + 3.2 * k); g.stroke();
+      const [qx, qy] = cs[2]; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 1.2 * k; g.beginPath(); g.arc(qx, qy, 6 * k, 0, 7); g.fill(); g.stroke();
+      const [rx, ry] = rotHandle(b); const top = [(cs[0][0] + cs[1][0]) / 2, (cs[0][1] + cs[1][1]) / 2];
+      g.strokeStyle = 'rgba(242,242,243,.9)'; g.lineWidth = 1.2 * k; g.beginPath(); g.moveTo(top[0], top[1]); g.lineTo(rx, ry); g.stroke();
+      g.save(); g.translate(rx, ry); g.rotate(b.rot); g.fillStyle = 'rgba(20,20,24,.78)'; g.beginPath(); g.arc(0, 0, 8 * k, 0, 7); g.fill();
+      g.strokeStyle = '#fff'; g.lineWidth = 1.4 * k; g.beginPath(); g.arc(0, 0, 4.2 * k, -Math.PI * 0.95, Math.PI * 0.55); g.stroke();
+      const ea = Math.PI * 0.55, ex = 4.2 * k * Math.cos(ea), ey = 4.2 * k * Math.sin(ea); g.beginPath(); g.moveTo(ex - 2.6 * k, ey - 0.2 * k); g.lineTo(ex, ey); g.lineTo(ex + 0.6 * k, ey - 2.6 * k); g.stroke(); g.restore();
+      return; }
     const [rx, ry] = rotHandle(b); const top = [(cs[0][0] + cs[1][0]) / 2, (cs[0][1] + cs[1][1]) / 2];
     g.beginPath(); g.moveTo(top[0], top[1]); g.lineTo(rx, ry); g.stroke(); g.beginPath(); g.arc(rx, ry, 9 * k, 0, 7); g.fill(); g.stroke();
     g.fillStyle = '#f2f2f3'; g.font = `${Math.round(12 * k)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⟳', rx, ry + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
@@ -5286,8 +5293,8 @@ const GZ = (() => {
       const cs0 = corners(b);
       if (b.type === 'title' && Math.hypot(x - cs0[0][0], y - cs0[0][1]) < 20 * k) { ptrs.delete(e.pointerId); cb.delTitle && cb.delTitle(b.id); return; }
       if (Math.hypot(x - rx, y - ry) < 18 * k) mode = 'rot';
-      else if (b.type === 'title' && sideHandles(b).some(([hx, hy]) => Math.hypot(x - hx, y - hy) < 20 * k)) mode = 'width';
-      else if (cs0.some(([cx, cy]) => Math.hypot(x - cx, y - cy) < 22 * k)) mode = 'scale';
+      else if (b.type === 'title' && Math.hypot(x - cs0[2][0], y - cs0[2][1]) < 22 * k) mode = 'free';
+      else if (b.type !== 'title' && cs0.some(([cx, cy]) => Math.hypot(x - cx, y - cy) < 22 * k)) mode = 'scale';
       else if (inBox(b, x, y)) mode = 'move';
     }
     if (!mode) {
@@ -5296,6 +5303,7 @@ const GZ = (() => {
       cb.select(pk); b = box(); if (!b) return; mode = 'move';
     }
     drag = { mode, b, x, y, snap: cb.snapshot(), moved: false, la: Math.atan2(y - b.ay, x - b.ax), ld: Math.hypot(x - b.ax, y - b.ay) };
+    if (mode === 'free') { const t = st.plan.titles.find((q) => q.id === b.id); const dx = x - b.cx, dy = y - b.cy; drag.t = t; drag.s0 = (t && +t.scale) || 1; drag.ly0 = Math.max(8, Math.abs(dx * Math.sin(-b.rot) + dy * Math.cos(-b.rot))); }
     // nhấn giữ chữ: mở sửa văn bản
     if (b.type === 'title' && mode === 'move') { const d0 = drag; clearTimeout(lpT); lpT = setTimeout(() => { if (drag === d0 && !d0.moved && ptrs.size === 1) { d0.long = true; cb.titleEdit && cb.titleEdit(b.id); } }, 550); }
     draw();
@@ -5312,6 +5320,8 @@ const GZ = (() => {
       if (Math.abs(x - drag.x) + Math.abs(y - drag.y) > 2) drag.moved = true;
       if (drag.mode === 'move') { apply(b, { dx: x - drag.x, dy: y - drag.y }); drag.x = x; drag.y = y; }
       else if (drag.mode === 'width') { const t = st.plan.titles.find((q) => q.id === b.id); if (t) { const dx = x - b.cx, dy = y - b.cy; const lx = Math.abs(dx * Math.cos(-b.rot) - dy * Math.sin(-b.rot)); const { W } = dims(); t.boxW = +clamp((2 * lx - 16) / (W * (t.scale || 1)), 0.15, 1.4).toFixed(3); drag.b = box() || b; } }
+      else if (drag.mode === 'free') { const t = drag.t; if (t) { const dx = x - b.cx, dy = y - b.cy; const lx = Math.abs(dx * Math.cos(-b.rot) - dy * Math.sin(-b.rot)), ly = Math.abs(dx * Math.sin(-b.rot) + dy * Math.cos(-b.rot)); const { W } = dims();
+        const sc = +clamp(drag.s0 * Math.max(4, ly) / drag.ly0, 0.3, 3).toFixed(3); t.scale = sc; t.boxW = +clamp((2 * lx - 16) / (W * sc), 0.15, 1.4).toFixed(3); } }
       else if (drag.mode === 'scale') { const d = Math.hypot(x - b.ax, y - b.ay); if (drag.ld > 4) apply(b, { s: d / drag.ld }); drag.ld = d; }
       else if (drag.mode === 'rot') { const a = Math.atan2(y - b.ay, x - b.ax); let r = a - drag.la; drag.la = a; apply(b, { r }); const tb = box(); const tot = tb ? tb.rot : 0; const snapTo = Math.round(tot / (Math.PI / 2)) * Math.PI / 2; if (Math.abs(tot - snapTo) < 0.04 && r !== 0) apply(b, { r: snapTo - tot }); }
     }
@@ -6248,7 +6258,7 @@ function bind() {
     try { const f = +localStorage.getItem('hv.sh.' + id); if (f > 0.2 && f < 0.95) { box.style.height = f * window.innerHeight + 'px'; if (isDock) document.body.style.setProperty('--dockH', f * window.innerHeight + 'px'); } } catch (_) {}
   });
   // bảng Ảnh/Video thu gọn: chuyển sang một hàng ảnh nhỏ vừa khít, vẫn thấy trọn từng ảnh
-  if (window.ResizeObserver) { const lib = $('#lib'); new ResizeObserver(() => { if (!isMobile()) { lib.classList.remove('compact'); return; } const h = lib.getBoundingClientRect().height; const c = h < window.innerHeight * 0.47; lib.classList.toggle('compact', c); if (c) lib.style.setProperty('--tileH', Math.max(56, Math.min(170, h - 74)) + 'px'); }).observe(lib); }
+  if (window.ResizeObserver) { const lib = $('#lib'); new ResizeObserver(() => { if (!isMobile()) { lib.classList.remove('compact'); return; } const h = lib.getBoundingClientRect().height; const c = h < window.innerHeight * 0.47; lib.classList.toggle('compact', c); if (c) { const tb = $('#tbMedia'); const cs = tb && getComputedStyle(tb); const cw = tb ? tb.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) : lib.clientWidth - 24; const th = Math.max(60, (h - 50 - 6) / 2); const cols = Math.max(4, Math.round((cw + 6) / (th * 0.75 + 6))); const tw = (cw - 6 * (cols - 1)) / cols - 0.5; lib.style.setProperty('--tileH', Math.floor(th) + 'px'); lib.style.setProperty('--tileW', tw.toFixed(2) + 'px'); } }).observe(lib); }
   // nút ✕ đóng bảng ở góc phải mỗi bảng trên điện thoại
   $$('.sheet-grip').forEach((g) => { const x = el('button', { class: 'sheet-x', title: 'Đóng', 'aria-label': 'Đóng', onclick: (e) => { e.stopPropagation(); mobile(null); } }, '✕'); g.parentNode.insertBefore(x, g); });
   document.addEventListener('keydown', (e) => {
@@ -7437,7 +7447,17 @@ function syncMobAct() {
   $$('#mobnav button[data-a]').forEach((b) => { const a = b.dataset.a; b.disabled = a !== 'back' && (!has || (a === 'del' && ctx === 'slot' && one)); });
   // bảng đang mở không thuộc ngữ cảnh mới thì đóng
   const on = $('#mobnav button.on'); if (on && on.classList.contains('ctxhide')) mobile(null);
+  const dl = $('#mobnav button[data-a="del"]'); if (dl) dl.style.order = ctx === 'title' ? '5' : '';
+  fitMobNav();
 }
+// thanh dưới: đủ chỗ thì giãn đều theo bề rộng màn hình (iPhone/iPad), thiếu chỗ thì vuốt ngang
+function fitMobNav() {
+  const n = $('#mobnav'); if (!n) return; n.classList.remove('fit');
+  const vis = [...n.querySelectorAll('button')].filter((b) => !b.classList.contains('ctxhide') && !b.classList.contains('hide'));
+  const need = vis.reduce((a, b) => a + Math.max(58, b.scrollWidth), 0) + 24;
+  n.classList.toggle('fit', need <= n.clientWidth);
+}
+window.addEventListener('resize', () => fitMobNav());
 function renderEdbar() {
   syncMobAct();
   const b = $('#edbar'); b.innerHTML = ''; if (!st.plan) return;
