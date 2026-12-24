@@ -72,7 +72,7 @@ svg.i { display: block; flex: none; }
 #hint { padding: 0 12px 6px; min-height: 22px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11.5px; color: var(--text2); }
 #hint .tag { background: var(--panel2); color: var(--text2); border: 1px solid var(--line2); border-radius: 10px; padding: 1px 8px; } #hint .tag.neg { color: #e9a3a5; }
 #hint .tag.one { border-color: var(--accent); color: var(--accent); cursor: pointer; }
-#ws { display: grid; grid-template-columns: 300px 1fr 320px; grid-template-rows: 1fr 250px; flex: 1 1 auto; min-height: 0; }
+#ws { display: grid; grid-template-columns: 360px 1fr 320px; grid-template-rows: 1fr 250px; flex: 1 1 auto; min-height: 0; }
 .panel { background: var(--panel); border-right: 1px solid var(--line); overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 #insp { border-right: 0; border-left: 1px solid var(--line); }
 #lib { grid-row: 1; grid-column: 1; } #center { grid-row: 1; grid-column: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; } #insp { grid-row: 1; grid-column: 3; }
@@ -299,13 +299,14 @@ details.adv summary { cursor: pointer; color: var(--text2); font-size: 12.5px; m
 }
 .durbox input { width: 100%; font-size: 18px; text-align: center; }
 
-.mbtns { flex-wrap: nowrap; gap: 6px; margin-bottom: 10px; } .mbtns .btn { flex: 1 1 0; min-width: 0; padding: 6px 8px; font-size: 12.5px; white-space: nowrap; }
+.mbtns { flex-wrap: nowrap; gap: 8px; margin-bottom: 10px; } .mbtns .btn { flex: 0 0 auto; padding: 7px 14px; font-size: 12.5px; white-space: nowrap; justify-content: center; }
 #empty .ec { border: 0; padding: 10px; } #empty .ec b { font-weight: 600; color: var(--text2); font-size: 13.5px; }
 
 .row.small { flex-wrap: nowrap; align-items: center; } .row.small input[type=checkbox] { flex: none; }
 
 .fxt .chk { position: absolute; right: 4px; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 800; display: grid; place-items: center; }
-#libTabs .tab span:last-child { white-space: nowrap; font-size: 11px; }
+#libTabs { overflow-x: auto; scrollbar-width: none; gap: 0; padding: 0 2px; } #libTabs::-webkit-scrollbar { display: none; }
+#libTabs .tab { flex: 1 0 auto; min-width: 48px; padding: 9px 3px 7px; } #libTabs .tab span:last-child { white-space: nowrap; font-size: 11px; }
 
 #modeSeg { flex: none; align-self: center; height: 34px; align-items: stretch; margin-left: 10px; } #modeSeg span { display: flex; align-items: center; padding: 0 12px; font-size: 12.5px; }
 #modeSeg span.sel { background: var(--accent); color: var(--on-accent); }
@@ -377,7 +378,7 @@ body.manual #dirbar .acts { margin-left: auto; }
   <aside id="lib" class="panel sheet">
     <div class="sheet-grip"></div>
     <div class="tabs" id="libTabs">
-      <div class="tab sel" data-t="media"><span data-ic="media"></span><span>Ảnh & Video</span></div>
+      <div class="tab sel" data-t="media"><span data-ic="media"></span><span>Ảnh/Video</span></div>
       <div class="tab" data-t="music"><span data-ic="music"></span><span>Âm thanh</span></div>
       <div class="tab" data-t="text"><span data-ic="text"></span><span>Văn bản</span></div>
       <div class="tab" data-t="fx"><span data-ic="fx"></span><span>Hiệu ứng</span></div>
@@ -6588,8 +6589,7 @@ function renderMusicTab() {
   const inp = el('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.amr,.wma', hidden: true, onchange: (e) => { if (e.target.files[0]) setMusic(e.target.files[0]); } });
   const vinp = el('input', { type: 'file', accept: 'video/*,.mp4,.mov,.m4v,.webm,.mkv,.3gp', hidden: true, onchange: (e) => { if (e.target.files[0]) setMusic(e.target.files[0], true); } });
   b.append(el('div', { class: 'cur' }, el('b', {}, st.musicName || 'Chưa chọn nhạc'), el('div', { class: 'small muted' }, st.music ? (st.music.light || !st.music.bpm ? fmt(st.music.duration) : `${Math.round(st.music.bpm)} BPM · ${fmt(st.music.duration)} · ${st.music.sections.length} đoạn nhạc`) : st.musicName ? 'Đang phân tích…' : 'mp3, m4a, wav… hoặc tiếng từ video')),
-    el('div', { class: 'row mbtns hscroll', style: 'margin:6px 0 10px' }, el('label', { class: 'btn small primary' }, inp, icEl('music', 14), st.musicName ? 'Đổi nhạc' : 'Nhập nhạc'), el('label', { class: 'btn small' }, vinp, icEl('media', 14), 'Từ video'),
-      st.musicBuf ? el('button', { class: 'btn small', onclick: () => saveMusicFile(false) }, 'Lưu bài') : null, st.musicBuf && st.musicRange ? el('button', { class: 'btn small', onclick: () => saveMusicFile(true) }, 'Lưu đoạn chọn') : null));
+    el('div', { class: 'row mbtns hscroll', style: 'margin:6px 0 10px' }, el('label', { class: 'btn small primary' }, inp, icEl('music', 14), st.musicName ? 'Đổi nhạc' : 'Nhập nhạc'), el('label', { class: 'btn small' }, vinp, icEl('media', 14), 'Từ video')));
   // trích nhạc từ video đã có trong thư viện
   const vids = st.files.map((id) => st.media[id]).filter((m) => m.kind === 'video' && m.status === 'done' && (m.shots || []).some((x) => x.hasAudio));
   if (vids.length) {
@@ -7467,7 +7467,7 @@ function renderEdbar() {
   const b = $('#edbar'); b.innerHTML = ''; if (!st.plan) return;
   const btn = (icn, t, fn, dis) => el('button', { title: t, disabled: !!dis, onclick: fn }, icEl(icn, 18), el('span', { class: 'lbl2' }, t));
   b.append(btn('scissors', 'Tách', () => (st.sel && st.sel.type === 'music' ? AUD.split() : splitAtPlayhead())), btn('trash', 'Xóa', () => (st.sel && st.sel.type === 'music' ? AUD.del() : st.sel && st.sel.type === 'title' ? delTitle(st.sel.id) : deleteSlot(curSlot())), st.plan.slots.length < 2 && !(st.sel && (st.sel.type === 'music' || st.sel.type === 'title'))), el('span', { class: 'sep' }),
-    btn('speed', 'Tốc độ', () => openSlotTab('speed')), btn('palette', 'Điều chỉnh', () => openSlotTab('color')), btn('swap', 'Thay', () => openSlotTab('clip')), btn('volume', 'Âm lượng', () => openSlotTab('audio')));
+    ...((() => { const sl = st.plan.slots[curSlot()]; return (st.sel && st.sel.type === 'music') || (sl && !sl.clip.isImage) ? [btn('speed', 'Tốc độ', () => (st.sel && st.sel.type === 'music' ? (st.audKind = 'speed', renderInspector()) : openSlotTab('speed')))] : []; })()), btn('palette', 'Điều chỉnh', () => openSlotTab('color')), btn('swap', 'Thay', () => openSlotTab('clip')), btn('volume', 'Âm lượng', () => openSlotTab('audio')));
 }
 function selectFromTL(x) {
   if (x && x.type === 'slot') { st.inspTab = isMobile() ? 'fx' : null; st.fxTarget = 'slot'; select(x); if (!isMobile()) libTab('fx'); FX.reveal(); return; }
@@ -7756,11 +7756,12 @@ function slotPanel(b, i) {
   // máy tính: hiệu ứng / chuyển cảnh chỉnh ở cột trái; cột phải chỉ có các công cụ không có ở cột trái
   const TABS = [['fx', 'Hiệu ứng'], ['speed', 'Tốc độ'], ['audio', 'Âm lượng'], ['frame', 'Khung hình'], ['color', 'Điều chỉnh màu'], ['clip', 'Thay ảnh / video']];
   // chỉ hiện bảng của chức năng vừa bấm ở dãy công cụ (Tốc độ, Điều chỉnh, Khung, Thay, Âm thanh); điện thoại mặc định là Hiệu ứng
+  if (st.inspTab === 'speed' && c.isImage) st.inspTab = mobileUI ? 'fx' : null;
   const tab = mobileUI ? (st.inspTab || 'fx') : (st.inspTab && st.inspTab !== 'fx' ? st.inspTab : null);
   const TN = Object.fromEntries(TABS); TN.speed = 'Tốc độ'; TN.audio = 'Âm lượng'; TN.clip = 'Thay ảnh / video';
   if (tab && !(mobileUI && tab === 'fx')) b.append(el('div', { class: 'insph' }, el('b', {}, TN[tab] || ''), el('button', { class: 'ib', title: 'Đóng', onclick: () => { st.inspTab = mobileUI ? 'fx' : null; renderInspector(); } }, icEl('x', 15))));
   if (!tab) {
-    const tools = [['speed', 'speed', 'Tốc độ'], ['audio', 'volume', 'Âm lượng'], ['color', 'palette', 'Điều chỉnh màu'], ['clip', 'swap', 'Thay ảnh / video']].filter(([k]) => !(k === 'speed' && c.isImage && !p.manual));
+    const tools = [['speed', 'speed', 'Tốc độ'], ['audio', 'volume', 'Âm lượng'], ['color', 'palette', 'Điều chỉnh màu'], ['clip', 'swap', 'Thay ảnh / video']].filter(([k]) => !(k === 'speed' && c.isImage));
     b.append(el('div', { class: 'tooltiles' }, ...tools.map(([k, icn, n]) => el('button', { onclick: () => { st.inspTab = k; renderInspector(); } }, icEl(icn, 20), el('span', {}, n)))));
   }
   if (tab === 'frame') {
