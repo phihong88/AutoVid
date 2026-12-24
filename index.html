@@ -160,6 +160,15 @@ input.sw:checked { background: #e8e8ec; } input.sw:checked::after { transform: t
 .alts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .alts img { width: 100%; aspect-ratio: 16/10; object-fit: cover; border-radius: 6px; cursor: pointer; border: 1.5px solid transparent; } .alts img:hover { border-color: var(--accent); }
 .tpls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .tpls .tp { background: var(--panel2); border: 1px solid var(--line2); border-radius: 9px; padding: 8px; cursor: pointer; font-size: 12px; text-align: center; } .tpls .tp:hover { border-color: var(--accent); }
 .tpls canvas { width: 100%; border-radius: 6px; background: #3a3a40; display: block; margin-bottom: 4px; }
+.tpls.mini { grid-template-columns: repeat(3, 1fr); } .tpls.mini .tp { padding: 5px; font-size: 11px; } .tpls .tp.sel { border-color: #fff; box-shadow: 0 0 0 1px #fff inset; }
+.seg.txtseg { margin: 2px 0 10px; } .seg.txtseg span { flex: 1; text-align: center; }
+.fontlist { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .fontit { background: var(--panel2); border: 1px solid var(--line2); border-radius: 10px; padding: 8px 4px; text-align: center; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.fontit b { font-size: 22px; line-height: 1.1; } .fontit span { font-size: 11px; color: var(--muted); font-family: system-ui; } .fontit.sel { border-color: #fff; }
+.swrow { margin-bottom: 8px; } .sws { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 5px; } .swc { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,.15); cursor: pointer; position: relative; overflow: hidden; } .swc.sel { border-color: #fff; box-shadow: 0 0 0 2px var(--bg) inset; }
+.swline { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 4px; font-size: 13px; cursor: pointer; }
+.swc.pick { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); flex: none; display: inline-block; width: 28px !important; height: 28px !important; padding: 0 !important; margin: 0 !important; min-width: 0 !important; } .swc.pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.btn.addtext { width: 100%; justify-content: center; padding: 12px; font-size: 15px; margin-bottom: 8px; display: flex; gap: 8px; align-items: center; }
+.txtlist { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; } .txtit { display: flex; justify-content: space-between; gap: 8px; padding: 9px 10px; background: var(--panel2); border: 1px solid var(--line2); border-radius: 9px; cursor: pointer; font-size: 13px; } .txtit span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .txtit small { color: var(--muted); } .txtit.sel { border-color: #fff; }
 textarea.tt { width: 100%; min-height: 60px; resize: vertical; }
 .cur { background: var(--panel2); border-radius: 10px; padding: 10px; margin-bottom: 10px; } .cur b { display: block; }
 #modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 50; }
@@ -196,7 +205,7 @@ textarea.tt { width: 100%; min-height: 60px; resize: vertical; }
   #hint { padding: 0 8px 4px; min-height: 0; }
   body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   #ws { display: flex; flex-direction: column; }
-  body.docked { padding-bottom: calc(60px + 250px + env(safe-area-inset-bottom)); } body.docked-tall { padding-bottom: calc(60px + 292px + env(safe-area-inset-bottom)); }
+  body.docked { padding-bottom: calc(60px + var(--dockH, 250px) + env(safe-area-inset-bottom)); } body.docked-tall { padding-bottom: calc(60px + var(--dockH, 292px) + env(safe-area-inset-bottom)); }
   body.docked #dirbar, body.docked #hint { display: none; } body.docked #tlwrap { height: 170px; }
   #center { flex: 1; min-height: 0; } #stage { padding: 4px; }
   #transport { padding: 4px 8px; }
@@ -207,7 +216,8 @@ textarea.tt { width: 100%; min-height: 60px; resize: vertical; }
   #libTabs { display: none; }
   .sheet { position: fixed; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); height: 62vh; z-index: 40; border: 1px solid var(--line2); border-radius: 16px 16px 0 0; transform: translateY(calc(100% + 90px)); transition: transform .25s; visibility: hidden; box-shadow: 0 -10px 40px rgba(0,0,0,.6); }
   .sheet.open { transform: none; visibility: visible; } .sheet.short { height: 44vh; }
-  .sheet-grip { display: block; width: 44px; height: 5px; border-radius: 3px; background: #444448; margin: 8px auto 2px; flex: none; cursor: pointer; }
+  .sheet-grip { display: block; width: 44px; height: 5px; border-radius: 3px; background: #55555b; margin: 2px auto 0; flex: none; cursor: grab; padding: 8px 60px; background-clip: content-box; box-sizing: content-box; touch-action: none; }
+  .sheet.dragging, #fxdock.dragging { transition: none; }
   .sheet, #fxdock { position: fixed; } #fxdock .sheet-x { top: 2px; width: 26px; height: 26px; font-size: 13px; } #fxdock #fxdockBody { padding-top: 12px; } .sheet-x { display: flex; position: absolute; top: 6px; right: 8px; z-index: 5; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line2); background: var(--panel2, #1d1d21); color: var(--text); font-size: 15px; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
   #empty { inset: 4px; } #empty .ec { padding: 14px 14px; gap: 8px; }
   #fxdock { display: flex; flex-direction: column; position: fixed; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); height: 250px; z-index: 35; background: var(--panel); border-top: 1px solid var(--line2); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.5); }
@@ -350,7 +360,7 @@ body.manual #dirbar .acts { margin-left: auto; }
     <div class="tabs" id="libTabs">
       <div class="tab sel" data-t="media"><span data-ic="media"></span><span>Ảnh & Video</span></div>
       <div class="tab" data-t="music"><span data-ic="music"></span><span>Âm thanh</span></div>
-      <div class="tab" data-t="text"><span data-ic="text"></span><span>Chữ</span></div>
+      <div class="tab" data-t="text"><span data-ic="text"></span><span>Văn bản</span></div>
       <div class="tab" data-t="fx"><span data-ic="fx"></span><span>Hiệu ứng</span></div>
       <div class="tab" data-t="trans"><span data-ic="trans"></span><span>Chuyển cảnh</span></div>
       <div class="tab" data-t="filter"><span data-ic="filter"></span><span>Filter</span></div>
@@ -395,7 +405,7 @@ body.manual #dirbar .acts { margin-left: auto; }
   <button data-a="back" data-ctx="slot music title trans subs sfx" class="mback"><span data-ic="back"></span><span>Xong</span></button>
   <button data-m="media" data-ctx="main"><span data-ic="media"></span><span>Ảnh/Video</span></button>
   <button data-m="music" data-ctx="main"><span data-ic="music"></span><span>Âm thanh</span></button>
-  <button data-m="text" data-ctx="main"><span data-ic="text"></span><span>Chữ</span></button>
+  <button data-m="text" data-ctx="main"><span data-ic="text"></span><span>Văn bản</span></button>
   <button data-a="split" data-ctx="slot music"><span data-ic="scissors"></span><span>Tách</span></button>
   <button data-a="del" data-ctx="slot music title sfx"><span data-ic="trash"></span><span>Xóa</span></button>
   <button data-a="speed" data-ctx="slot music"><span data-ic="speed"></span><span>Tốc độ</span></button>
@@ -740,7 +750,7 @@ const FAM = {
     trans: ['smooth-left', 'smooth-up', 'slide-left', 'slide-up', 'page', 'soft-push', 'zoom-spin', 'merge-push', 'spin-left'], peak: [],
     kw: ['muot', 'truot', 'truot muot', 'smooth', 'seamless', 'slide', 'lat trang', 'xoay vong', 'chuyen muot', 'lien mach', 'mem mai'], kwx: ['lướt', 'lật'] },
   dump: { vi: 'Nhật ký ảnh', e: 0.35, style: 'chill', pattern: [2, 2, 4], trProb: 0.7, trDur: 0.35, photo: true, lut: 'film', gfx: ['grain'], title: 'cinematic',
-    packs: [['polaroid', 'grain'], ['polaroid', 'flicker'], ['grain', 'kb-in', 'flicker'], ['frame-in', 'grain'], ['polaroid', 'drift'], ['grain', 'pull-back', 'vignette']],
+    packs: [['grain', 'kb-in', 'flicker'], ['grain', 'drift', 'vignette'], ['flicker', 'kb-out', 'grain'], ['grain', 'pull-back', 'vignette']],
     trans: ['slide-left', 'slide-up', 'page', 'flash', 'fade-out-in', 'film-burn'], peak: ['hit-flash'],
     kw: ['photo dump', 'dump', 'nhat ky', 'nhat ky anh', 'retro', 'vintage', 'hoai co', 'film', 'phim cu', 'may anh phim', 'polaroid', 'hat nhieu', 'grain', 'vien trang', 'doi thuong', 'ky niem', 'album'] },
   collage: { vi: 'Ghép lưới', e: 0.72, pattern: [2, 4], trProb: 0.25, trDur: 0.2, hero: true, lut: 'vivid', title: 'kinetic',
@@ -1892,7 +1902,7 @@ const FC_MOVE = ['kb-in', 'kb-out', 'drift', 'drift-diag', 'pull-back', 'pan-fil
 const FC_LIGHT = ['hit-zoom', 'hit-zoomout', 'hit-glow', 'heartbeat', 'zoom-bounce', 'punch', 'pulse', 'hit-leak', 'hit-blink'];
 const FC_CUT = ['hit-flash', 'hit-shake', 'hit-rgb', 'hit-flip', 'hit-rotate', 'hit-bw', 'hit-blur', 'hit-slice', 'strobe', 'beat-flash', 'duo-flash', 'glitch', 'light-blocks', 'cut-spin', 'rgb-beat', 'shutter', 'chroma', 'radial-blur'];
 const FC_SIGN = ['collage4', 'grid3', 'mirror2', 'tile-wall', 'card-hop', 'slice-v', 'slice-h', 'slice-9', 'slice-alt', 'zoom3d', 'kaleido', 'swirl-in', 'hit-ghost', 'hit-ghost2'];
-const FC_CALMSIGN = ['polaroid', 'frame-in', 'blur-bg', 'glow'];
+const FC_CALMSIGN = ['blur-bg', 'glow']; // đã bỏ thẻ polaroid / lồng khung (khung chuyển động chậm)
 const FC_FRAMED = new Set(['polaroid', 'frame-in', 'collage4', 'grid3', 'mirror2', 'tile-wall', 'kaleido', 'card-hop']); // bố cục có khung riêng
 const FC_SOFTHIT = new Set(['hit-glow', 'hit-leak', 'hit-blink', 'hit-flash', 'beat-flash', 'hit-bw']); // nhát chỉ đổi sáng/màu, không làm khung nhảy
 const FC_COLOR = ['cs-hue', 'cs-cycle', 'cs-sweep', 'cs-bw2color', 'cs-warmcool', 'ramp', 'bw'];
@@ -2852,9 +2862,11 @@ module.exports = { GEN, NAMES, SR, TYPES: Object.keys(GEN) };
   };
   let CUR = null; // mẫu chữ đang vẽ (để áp kiểu chữ người dùng chọn)
   const FONT_W = { impact: 400, bold: 900, serif: 700, script: 700, modern: 800 };
+  const TRK = () => (CUR && +CUR.track) || 0; // độ giãn ký tự người dùng chọn (theo cỡ chữ)
   function font(ctx, size, fam, weight) {
     const f = CUR && CUR.font && FONTS[CUR.font] ? CUR.font : null;
     ctx.font = `${f ? FONT_W[f] : (weight || 800)} ${Math.max(1, Math.round(size))}px ${f ? FONTS[f] : (FONTS[fam] || fam || FONTS.bold)}`;
+    ctx.letterSpacing = TRK() * size + 'px';
   }
 
   // Chia dòng cân đối, rồi chọn cỡ chữ vừa chiều rộng
@@ -2868,7 +2880,7 @@ module.exports = { GEN, NAMES, SR, TYPES: Object.keys(GEN) };
       for (const w of words) { if (row && row.length + 1 + w.length > target + 2 && lines.length < n - 1) { lines.push(row); row = w; } else row = (row + ' ' + w).trim(); }
       lines.push(row);
       font(ctx, 100, opt.fam, opt.weight);
-      if (opt.spacing) ctx.letterSpacing = opt.spacing * 100 + 'px';
+      if (opt.spacing || TRK()) ctx.letterSpacing = ((opt.spacing || 0) + TRK()) * 100 + 'px';
       const wMax = Math.max(...lines.map((l) => ctx.measureText(opt.upper ? l.toUpperCase() : l).width));
       ctx.letterSpacing = '0px';
       let size = 100 * maxW / wMax;
@@ -2882,6 +2894,14 @@ module.exports = { GEN, NAMES, SR, TYPES: Object.keys(GEN) };
   function inOut(t, D, a = 0.5, b = 0.45) { return Math.min(ease.out(seg(t, 0, a)), 1 - ease.in(seg(t, D - b, D))); }
 
   const T = {};
+  T.basic = { vi: 'Cơ bản', dur: 3, render(ctx, W, H, t, s) {
+    const L = layout(ctx, s.text, W, { fam: 'bold', weight: 800, width: 0.84, maxSize: 0.11 });
+    const lh = L.size * 1.2, bh = lh * L.lines.length, y0 = posY(H, s.pos, bh);
+    font(ctx, L.size, 'bold', 800); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.lineWidth = L.size * 0.12; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.fillStyle = s.color || '#fff';
+    L.lines.forEach((l, i) => { const y = y0 + lh * (i + 0.5); ctx.strokeText(l, W / 2, y); ctx.fillText(l, W / 2, y); });
+    if (s.sub) { font(ctx, L.size * 0.42, 'modern', 600); ctx.lineWidth = L.size * 0.06; const y = y0 + bh + L.size * 0.45; ctx.strokeText(s.sub, W / 2, y); ctx.fillStyle = s.accent || '#ffd43b'; ctx.fillText(s.sub, W / 2, y); }
+  } };
 
   // 1. Chữ lồng hình (mặt nạ): chữ to, video bên trong chữ, cuối cùng phóng xuyên qua chữ
   T['mask-big'] = { vi: 'Chữ lồng hình (video trong chữ)', mode: 'mask', dur: 3.2, fam: 'impact', render(ctx, W, H, t, s) {
@@ -2964,7 +2984,7 @@ module.exports = { GEN, NAMES, SR, TYPES: Object.keys(GEN) };
     const L = layout(ctx, s.text, W, { fam: 'modern', weight: 800, upper: true, width: 0.8, maxSize: 0.13, spacing: 0.08 });
     const lh = L.size * 1.25, bh = lh * L.lines.length, y0 = posY(H, s.pos, bh);
     font(ctx, L.size, 'modern', 800); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.letterSpacing = (0.08 + sp) * L.size + 'px'; ctx.filter = `blur(${((1 - k) * L.size * 0.25).toFixed(1)}px)`; ctx.globalAlpha = a; ctx.fillStyle = s.color || '#fff';
+    ctx.letterSpacing = (0.08 + sp + TRK()) * L.size + 'px'; ctx.filter = `blur(${((1 - k) * L.size * 0.25).toFixed(1)}px)`; ctx.globalAlpha = a; ctx.fillStyle = s.color || '#fff';
     ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = L.size * 0.2;
     L.lines.forEach((l, i) => ctx.fillText(l, W / 2, y0 + lh * (i + 0.5)));
     ctx.filter = 'none'; ctx.letterSpacing = '0px';
@@ -3017,7 +3037,7 @@ module.exports = { GEN, NAMES, SR, TYPES: Object.keys(GEN) };
   T.cinematic = { vi: 'Điện ảnh sang trọng', dur: 3.6, render(ctx, W, H, t, s) {
     const L = layout(ctx, s.text, W, { fam: 'serif', weight: 700, upper: true, width: 0.78, maxSize: 0.1, spacing: 0.18 });
     const lh = L.size * 1.35, bh = lh * L.lines.length, y0 = posY(H, s.pos, bh); const a = inOut(t, s.dur, 1.1, 0.7);
-    font(ctx, L.size, 'serif', 700); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.letterSpacing = L.size * 0.18 + 'px';
+    font(ctx, L.size, 'serif', 700); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.letterSpacing = L.size * (0.18 + TRK()) + 'px';
     ctx.globalAlpha = a; ctx.fillStyle = s.color || '#fff'; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = L.size * 0.3;
     L.lines.forEach((l, i) => ctx.fillText(l, W / 2 + L.size * 0.09, y0 + lh * (i + 0.5)));
     ctx.letterSpacing = '0px'; ctx.shadowBlur = 0;
@@ -3036,7 +3056,7 @@ module.exports = { GEN, NAMES, SR, TYPES: Object.keys(GEN) };
       ctx.save(); ctx.beginPath(); ctx.rect(x0, y0 + lh * i - lh * 0.2, (w + L.size * 0.4) * k, lh * 1.4); ctx.clip();
       ctx.globalAlpha = a; ctx.fillStyle = s.color || '#fff'; ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = L.size * 0.18; ctx.fillText(l, W / 2, y0 + lh * (i + 0.5)); ctx.restore();
     });
-    if (s.sub) { font(ctx, L.size * 0.28, 'modern', 300); ctx.letterSpacing = L.size * 0.08 + 'px'; ctx.globalAlpha = a * ease.out(seg(t, 1.2, 1.8)); ctx.fillStyle = '#fff'; ctx.fillText(s.sub.toUpperCase(), W / 2, y0 + bh + L.size * 0.4); ctx.letterSpacing = '0px'; }
+    if (s.sub) { font(ctx, L.size * 0.28, 'modern', 300); ctx.letterSpacing = L.size * (0.08 + TRK()) + 'px'; ctx.globalAlpha = a * ease.out(seg(t, 1.2, 1.8)); ctx.fillStyle = '#fff'; ctx.fillText(s.sub.toUpperCase(), W / 2, y0 + bh + L.size * 0.4); ctx.letterSpacing = '0px'; }
   } };
 
   // 11. Chữ động từng từ to (trend)
@@ -3229,6 +3249,14 @@ module.exports = { GEN, NAMES, SR, TYPES: Object.keys(GEN) };
     g.drawImage(h.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height); h['t' + color] = c; return c;
   }
   function drawFrame(ctx, W, H, t, spec, noClear) {
+    if (hasAnim(spec) && ((+spec.dIn > 0 && spec.aIn) || (+spec.dOut > 0 && spec.aOut))) {
+      const h0 = holdOf(spec, W, H); const N0 = isG(spec.aIn) || isG(spec.aOut) ? segsOf(h0).length : 0;
+      const ni = inDur(spec, N0), no = outDur(spec, N0), D = spec.dur || 3;
+      const di = spec.aIn && +spec.dIn > 0 ? Math.min(+spec.dIn, D * 0.6) : ni, dout = spec.aOut && +spec.dOut > 0 ? Math.min(+spec.dOut, D * 0.6) : no;
+      const mid = Math.max(0, D - di - dout), D2 = ni + mid + no;
+      const tt = t < di ? (di > 0 ? t * ni / di : ni) : t > D - dout ? D2 - (D - t) * (dout > 0 ? no / dout : 0) : ni + (t - di);
+      return drawFrame(ctx, W, H, tt, Object.assign({}, spec, { dur: D2, dIn: 0, dOut: 0 }), noClear);
+    }
     if (hasAnim(spec)) {
       const h = holdOf(spec, W, H); const OFF = h.c;
       const D = spec.dur || 3; const gi = isG(spec.aIn), go = isG(spec.aOut);
@@ -3335,7 +3363,7 @@ module.exports = { GEN, NAMES, SR, TYPES: Object.keys(GEN) };
   function hash(o) { const s = JSON.stringify(o); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 
   const FONT_NAMES = { impact: 'Anton (đậm, cao)', bold: 'Be Vietnam Pro (đậm)', modern: 'Montserrat (hiện đại)', serif: 'Playfair (sang trọng)', script: 'Dancing Script (viết tay)' };
-  const animDur = (spec, W, H) => { const h = holdOf(spec, W || 540, H || 960); const N = isG(spec.aIn) || isG(spec.aOut) ? segsOf(h).length : 0; return { i: inDur(spec, N), o: outDur(spec, N) }; };
+  const animDur = (spec, W, H) => { const h = holdOf(spec, W || 540, H || 960); const N = isG(spec.aIn) || isG(spec.aOut) ? segsOf(h).length : 0; return { i: spec.aIn && +spec.dIn > 0 ? +spec.dIn : inDur(spec, N), o: spec.aOut && +spec.dOut > 0 ? +spec.dOut : outDur(spec, N), ni: inDur(spec, N), no: outDur(spec, N) }; };
   window.HVTitles = { animDur, G_IN, G_OUT, ANIM_IN, ANIM_LOOP, ANIM_OUT, TEMPLATES, DEFAULT_BY_GENRE, renderFrames, drawFrame, ready, hash, FONTS, FONT_NAMES, bounds, anchorY };
 })();
 
@@ -3404,6 +3432,8 @@ const IC_P = {
   scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
   speed: '<path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
   volume: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  layers: '<path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 16 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
   filter: '<circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="9" r="5.5"/><circle cx="12" cy="15" r="5.5"/>',
   adjust: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   palette: '<circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 2a10 10 0 0 0 0 20c1 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7h2a5.5 5.5 0 0 0 5.5-5.5C22 6 17.5 2 12 2z"/>',
@@ -4279,7 +4309,7 @@ void main(){
   }
   function layerParams(o) {
     // o: { slot, clip, src(dims), t (giây trong đoạn, tính cả nửa chuyển cảnh), L, hIn, dIn, dOut, eIn, eOut, W, H, beat, globalLut, index }
-    const { clip: c, W, H } = o; const s = o.slot; const fx = new Set(s.effects || []); fx.delete('parallax3d'); /* đã bỏ (vòng tròn quanh mặt) — dự án cũ cũng không hiện */ const t = o.t, L = o.L;
+    const { clip: c, W, H } = o; const s = o.slot; const fx = new Set(s.effects || []); fx.delete('parallax3d'); fx.delete('polaroid'); /* đã bỏ (vòng tròn quanh mặt) — dự án cũ cũng không hiện */ const t = o.t, L = o.L;
     const hits = (s.hits || []).map((h) => ({ t: h.t + o.hIn, s: h.s })).filter((h) => h.t < L - 0.03).slice(0, 12);
     const decay = (A, k) => hits.reduce((a, h) => a + (t >= h.t ? A * (0.55 + 0.45 * h.s) * pulse(t - h.t, k) : 0), 0);
     const inWin = (d) => hits.some((h) => t >= h.t && t <= h.t + d);
@@ -4646,9 +4676,10 @@ const PLAY = (() => {
       for (const sg of AUD.segs(p)) { // từng đoạn âm thanh (tách / dời / tốc độ / âm lượng riêng)
         const r = sg.rate || 1, e = sg.at + (sg.b - sg.a) / r; if (e <= T + 0.005 || sg.at >= D) continue;
         const s0 = Math.max(T, sg.at), off = sg.a + (s0 - sg.at) * r, w0 = when + (s0 - T), w1 = when + (Math.min(e, D) - T); if (w1 - w0 < 0.01) continue;
-        const src = ac.createBufferSource(); src.buffer = musicBuf; src.playbackRate.value = r; const gg = ac.createGain(); src.connect(gg).connect(g);
+        const so = AUD.source(sg); if (!so.ready) AUD.prepare(p, true);
+        const src = ac.createBufferSource(); src.buffer = so.buf; src.playbackRate.value = so.rate; const gg = ac.createGain(); src.connect(gg).connect(g);
         const v = sg.vol != null ? sg.vol : 1; gg.gain.setValueAtTime(s0 > sg.at + 0.02 ? v : 0, w0); gg.gain.linearRampToValueAtTime(v, w0 + 0.008); gg.gain.setValueAtTime(v, Math.max(w0 + 0.009, w1 - 0.01)); gg.gain.linearRampToValueAtTime(0, w1);
-        src.start(w0, Math.max(0, off)); src.stop(w1 + 0.02); nodes.push(src);
+        src.start(w0, Math.max(0, so.pos(off))); src.stop(w1 + 0.02); nodes.push(src);
       }
     }
     const sv = s.sfxVolume != null ? s.sfxVolume : 1;
@@ -5068,8 +5099,46 @@ const AUD = (() => {
   function srcAt(T) { const x = atVideo(T); return x ? x.a + (T - x.at) * (x.rate || 1) : null; } // giây video → giây trong bài
   function toVideo(t) { for (const x of segs(st.plan)) if (t >= x.a - 0.05 && t <= x.b + 0.05) return x.at + (t - x.a) / (x.rate || 1); return null; }
   function panel(kind) { st.audKind = kind; const sg = selSeg(); select(sg ? { type: 'music', seg: sg.id } : { type: 'music' }); togglePlay(false); if (isMobile()) { mobile(null); mobile('edit'); } }
+  // ---- giọng & tempo: đổi tốc độ giữ nguyên cao độ (WSOLA) và đổi cao độ giọng (nửa cung) ----
+  // phát đoạn ở tốc độ r, cao độ pf = (giữ cao độ ? 1 : r) * 2^(semi/12) → cần bản kéo giãn dài gấp L = pf / r rồi phát với playbackRate = pf
+  const pfOf = (x) => ((x.keep ? 1 : x.rate || 1) * Math.pow(2, (+x.semi || 0) / 12));
+  const LOf = (x) => pfOf(x) / (x.rate || 1);
+  const needs = (x) => Math.abs(LOf(x) - 1) > 0.004;
+  const CACHE = new Map(); let BUSY = null;
+  const keyOf = (x) => x.a.toFixed(3) + '|' + x.b.toFixed(3) + '|' + LOf(x).toFixed(4);
+  async function wsola(buf, a, b, L, onP) {
+    const sr = buf.sampleRate, i0 = Math.max(0, Math.floor(a * sr)), i1 = Math.min(buf.length, Math.ceil(b * sr)), n = i1 - i0; const nc = buf.numberOfChannels;
+    const ins = []; for (let c = 0; c < nc; c++) ins.push(buf.getChannelData(c).subarray(i0, i1));
+    const N = sr > 30000 ? 2048 : 1024, Hs = N >> 1, Ha = Hs / L, tol = Math.round(sr * 0.012);
+    const D = 4, n4 = Math.floor(n / D), m4 = new Float32Array(n4); for (let j = 0; j < n4; j++) { let v = 0; for (let c = 0; c < nc; c++) v += ins[c][j * D]; m4[j] = v; }
+    const win = new Float32Array(N); for (let j = 0; j < N; j++) win[j] = 0.5 - 0.5 * Math.cos(2 * Math.PI * j / N);
+    const outLen = Math.ceil(n * L) + N; const outs = []; for (let c = 0; c < nc; c++) outs.push(new Float32Array(outLen)); const nrm = new Float32Array(outLen);
+    const C4 = (N >> 1) / D | 0, T4 = (tol / D) | 0; let prev = 0; const K = Math.floor((outLen - N) / Hs);
+    for (let k = 0; k < K; k++) {
+      const ideal = Math.round(k * Ha); if (ideal + N >= n) break; let best = ideal;
+      if (k > 0) { const nat = ((prev + Hs) / D) | 0; let bc = -1e30, bd = 0; const corr = (pos4) => { let sum = 0; for (let j = 0; j < C4; j++) sum += m4[nat + j] * m4[pos4 + j]; return sum; };
+        const id4 = (ideal / D) | 0; if (nat + C4 < n4) { for (let d = -T4; d <= T4; d += 2) { const q = id4 + d; if (q < 0 || q + C4 >= n4) continue; const c2 = corr(q); if (c2 > bc) { bc = c2; bd = d; } } best = Math.max(0, Math.min(n - N - 1, ideal + bd * D)); } }
+      const o = k * Hs; for (let c = 0; c < nc; c++) { const src = ins[c], dst = outs[c]; for (let j = 0; j < N; j++) dst[o + j] += src[best + j] * win[j]; }
+      for (let j = 0; j < N; j++) nrm[o + j] += win[j]; prev = best;
+      if ((k & 255) === 255) { if (onP) onP(k / K); await new Promise((r) => setTimeout(r, 0)); }
+    }
+    const len = Math.max(1, Math.floor(n * L)); const ab = new AudioBuffer({ numberOfChannels: nc, length: len, sampleRate: sr });
+    for (let c = 0; c < nc; c++) { const dst = outs[c]; const out = new Float32Array(len); for (let j = 0; j < len; j++) out[j] = nrm[j] > 1e-3 ? dst[j] / nrm[j] : 0; ab.copyToChannel(out, c); }
+    return ab;
+  }
+  // chuẩn bị bản xử lý cho mọi đoạn cần đổi giọng / giữ cao độ (gọi trước khi phát / xuất)
+  async function prepare(p, quiet) {
+    if (!p || !st.musicBuf) return; if (BUSY) return BUSY;
+    const todo = segs(p).filter((x) => needs(x) && !CACHE.has(keyOf(x))); if (!todo.length) return;
+    BUSY = (async () => { try { for (let i = 0; i < todo.length; i++) { const x = todo[i]; if (!quiet) toast(`Đang xử lý giọng & tempo ${i + 1}/${todo.length}…`); const ab = await wsola(st.musicBuf, x.a, x.b, LOf(x)); CACHE.set(keyOf(x), ab); if (CACHE.size > 12) CACHE.delete(CACHE.keys().next().value); } } finally { BUSY = null; } })();
+    await BUSY; if (!quiet) toast('Đã áp giọng & tempo');
+  }
+  // nguồn phát cho một đoạn: bản đã xử lý (nếu có) + hệ số phát + vị trí trong nguồn
+  function source(x) { if (!needs(x)) return { buf: st.musicBuf, rate: x.rate || 1, pos: (t) => t, ready: true };
+    const ab = CACHE.get(keyOf(x)); if (!ab) return { buf: st.musicBuf, rate: x.rate || 1, pos: (t) => t, ready: false };
+    const L = LOf(x); return { buf: ab, rate: pfOf(x), pos: (t) => (t - x.a) * L, ready: true }; }
   function reset() { const p = st.plan; if (!p || !p.audioSegs) return; commit(() => { delete p.audioSegs; st.sel = { type: 'music' }; }, false); toast('Đã khôi phục âm thanh gốc'); }
-  return { segs, dur, ensure, selSeg, split, del, srcAt, toVideo, panel, reset, newId };
+  return { segs, dur, ensure, selSeg, split, del, srcAt, toVideo, panel, reset, newId, prepare, source, needs };
 })();
 
 // ===== gizmo.js =====
@@ -5498,9 +5567,6 @@ const FX = (() => {
     P('lacdu', 'Lắc đu', 'move', ['swing']),
     P('tho', 'Thở nhẹ', 'move', ['breathe', 'glow']),
     // Nhật ký ảnh (Photo Dump / Retro)
-    P('polaroid', 'Thẻ polaroid', 'dump', ['polaroid', 'grain']),
-    P('polaroidcu', 'Polaroid phim cũ', 'dump', ['polaroid', 'flicker', 'grain']),
-    P('polaroidnhip', 'Polaroid theo nhịp', 'dump', ['polaroid', 'hit-flash']),
     P('phimcu', 'Phim cũ', 'dump', ['flicker', 'grain']),
     P('longkhung', 'Lồng khung', 'dump', ['frame-in', 'grain']),
     P('retro', 'Retro trôi', 'dump', ['grain', 'kb-in', 'vignette']),
@@ -6131,7 +6197,21 @@ function bind() {
     split: () => (st.sel && st.sel.type === 'music' ? AUD.split() : splitAtPlayhead()),
     del: () => (st.sel && st.sel.type === 'music' ? AUD.del() : st.sel && st.sel.type === 'title' ? delTitle(st.sel.id) : st.sel && st.sel.type === 'sfx' ? commit(() => { st.plan.sfx.splice(st.sel.k, 1); st.sel = null; }) : deleteSlot(curSlot())), speed: () => (st.sel && st.sel.type === 'music' ? AUD.panel('speed') : openSlotTab('speed')), audio: () => { if (st.sel && st.sel.type === 'music') AUD.panel('vol'); else openSlotTab('audio'); }, filter: () => openSlotTab('color'), frame: () => openSlotTab('frame'), swap: () => openSlotTab('clip') };
   $$('#mobnav button[data-a]').forEach((b) => (b.onclick = () => { if ((st.plan || b.dataset.a === 'back') && !b.disabled && MA[b.dataset.a]) MA[b.dataset.a](); }));
-  $$('.sheet-grip').forEach((g) => (g.onclick = () => mobile(null)));
+  $$('.sheet-grip').forEach((g) => (g.onclick = () => { if (g._dragged) { g._dragged = false; return; } mobile(null); }));
+  // kéo đầu bảng lên / xuống để mở rộng / thu nhỏ (như HV Album+), nhớ chiều cao mỗi bảng; kéo xuống sát đáy là đóng
+  $$('.sheet-grip').forEach((g) => {
+    const box = g.parentNode; const id = box.id; const isDock = id === 'fxdock';
+    const lim = () => { const vh = window.innerHeight; return isDock ? [0.24 * vh, 0.62 * vh] : [0.26 * vh, 0.9 * vh]; };
+    let d = null;
+    g.addEventListener('pointerdown', (e) => { d = { y: e.clientY, h: box.getBoundingClientRect().height, moved: false }; try { g.setPointerCapture(e.pointerId); } catch (_) {} box.classList.add('dragging'); });
+    g.addEventListener('pointermove', (e) => { if (!d) return; const dy = e.clientY - d.y; if (Math.abs(dy) > 5) d.moved = true; if (!d.moved) return; const [lo, hi] = lim(); const h = Math.max(lo * 0.6, Math.min(hi, d.h - dy)); box.style.height = h + 'px'; if (isDock) document.body.style.setProperty('--dockH', h + 'px'); });
+    const end = () => { if (!d) return; box.classList.remove('dragging'); if (d.moved) { g._dragged = true; const vh = window.innerHeight; const h = box.getBoundingClientRect().height; const [lo] = lim();
+        if (h < lo * 0.85) { box.style.height = ''; document.body.style.removeProperty('--dockH'); mobile(null); }
+        else { const snaps = isDock ? [0.3, 0.42, 0.56] : [0.38, 0.6, 0.88]; const f = snaps.reduce((a, b) => (Math.abs(b * vh - h) < Math.abs(a * vh - h) ? b : a)); box.style.height = f * vh + 'px'; if (isDock) document.body.style.setProperty('--dockH', f * vh + 'px'); try { localStorage.setItem('hv.sh.' + id, f); } catch (_) {} } }
+      d = null; requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); };
+    g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+    try { const f = +localStorage.getItem('hv.sh.' + id); if (f > 0.2 && f < 0.95) { box.style.height = f * window.innerHeight + 'px'; if (isDock) document.body.style.setProperty('--dockH', f * window.innerHeight + 'px'); } } catch (_) {}
+  });
   // nút ✕ đóng bảng ở góc phải mỗi bảng trên điện thoại
   $$('.sheet-grip').forEach((g) => { const x = el('button', { class: 'sheet-x', title: 'Đóng', 'aria-label': 'Đóng', onclick: (e) => { e.stopPropagation(); mobile(null); } }, '✕'); g.parentNode.insertBefore(x, g); });
   document.addEventListener('keydown', (e) => {
@@ -6466,6 +6546,14 @@ function renderMusicTab() {
     b.append(el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Trích nhạc từ video trong thư viện'), el('div', { class: 'row' }, sel, el('button', { class: 'btn small', onclick: () => setMusic(st.media[sel.value].file, true) }, 'Trích'))));
   }
   if (st.musicBuf) b.append(el('div', { class: 'row', style: 'margin:4px 0 8px' }, el('button', { class: 'btn small', onclick: () => saveMusicFile(false) }, 'Lưu cả bài'), st.musicRange ? el('button', { class: 'btn small', onclick: () => saveMusicFile(true) }, 'Lưu đoạn đã chọn') : null));
+  if (st.plan && st.musicBuf) { // giọng & tempo cho toàn bộ âm thanh
+    const p = st.plan; const s0 = AUD.segs(p)[0] || {}; const apply = (fn) => { commit(() => { const L = AUD.ensure(p); L.forEach(fn); const S = L.slice().sort((x, y) => x.at - y.at); S.forEach((x, i) => { const nx = S[i + 1]; if (nx && x.at + (x.b - x.a) / (x.rate || 1) > nx.at) x.b = +(x.a + (nx.at - x.at) * (x.rate || 1)).toFixed(3); }); }, false); AUD.prepare(p).then(() => { if (PLAY.P.playing) { togglePlay(false); togglePlay(true); } renderMusicTab(); }); };
+    const rates = [0.75, 0.9, 1, 1.1, 1.25, 1.5];
+    b.append(el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Tempo & giọng (cả bài)'),
+      el('div', { class: 'chips' }, ...rates.map((r) => el('span', { class: 'c' + ((s0.rate || 1) === r && s0.keep ? ' sel' : ''), onclick: () => apply((q) => { const VD = p.music.end - p.music.start; const L0 = p.audioSegs; const last = L0[L0.length - 1] === q; q.rate = r; q.keep = true; if (last) q.b = +Math.min(st.music.duration, q.a + Math.max(0.3, VD - q.at) * r).toFixed(3); }) }, r + 'x'))),
+      el('div', { class: 'meta' }, 'Đổi tempo giữ nguyên giọng. Video giữ độ dài, đoạn âm thanh dài/ngắn theo tempo.'),
+      sl('Cao độ giọng', -6, 6, 1, +s0.semi || 0, (v) => (v ? (v > 0 ? '+' : '') + v + ' cung' : 'Gốc'), null, (v) => apply((q) => { q.semi = v; }))));
+  }
   if (st.music) {
     const r = st.musicRange;
     b.append(el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Chọn đoạn nhạc'),
@@ -7147,16 +7235,26 @@ const HVSubs = (() => {
 })();
 window.HVSubs = HVSubs;
 
+// ảnh xem trước mẫu chữ
+function tplThumb(cv, k, w, h) {
+  const tp = HVTitles.TEMPLATES[k]; if (!tp) return;
+  HVTitles.ready().then(() => { const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#3a3a40'; g.fillRect(0, 0, w, h); const o = document.createElement('canvas'); o.width = w; o.height = h; HVTitles.drawFrame(o.getContext('2d', { willReadFrequently: true }), w, h, tp.dur * 0.6, { template: k, text: k === 'end-card' ? 'Cảm ơn!' : k === 'lower-third' ? 'Tên nhân vật' : k === 'basic' ? 'Văn bản' : 'Tiêu đề', dur: tp.dur, sub: k === 'lower-third' ? 'Chức danh' : '' }); if (k === 'mask-big') { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-out'; } g.drawImage(o, 0, 0); g.globalCompositeOperation = 'source-over'; });
+}
+// tab Văn bản: Thêm chữ · Mẫu chữ · Phụ đề
 function renderTextTab() {
   const b = $('#tbText'); b.innerHTML = '';
-  b.append(HVSubs.panel());
-  b.append(el('div', { class: 'meta' }, 'Bấm một mẫu để thêm chữ tại đầu phát. Sau đó kéo, phóng, xoay chữ ngay trên màn hình; kéo thanh chữ trên timeline để đổi thời điểm.'));
-  const box = el('div', { class: 'tpls' });
-  Object.entries(HVTitles.TEMPLATES).forEach(([k, tp]) => {
-    const cv = el('canvas', { width: 160, height: 100 }); const card = el('div', { class: 'tp', onclick: () => addTitle(k) }, cv, tp.vi); box.append(card);
-    HVTitles.ready().then(() => { const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#34465f'; g.fillRect(0, 0, 160, 100); const o = document.createElement('canvas'); o.width = 160; o.height = 100; HVTitles.drawFrame(o.getContext('2d', { willReadFrequently: true }), 160, 100, tp.dur * 0.6, { template: k, text: k === 'end-card' ? 'Cảm ơn!' : k === 'lower-third' ? 'Tên nhân vật' : 'Tiêu đề', dur: tp.dur, sub: k === 'lower-third' ? 'Chức danh' : '' }); if (k === 'mask-big') { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, 160, 100); g.globalCompositeOperation = 'destination-out'; } g.drawImage(o, 0, 0); g.globalCompositeOperation = 'source-over'; });
-  });
-  b.append(box);
+  const tabs = [['add', 'Thêm chữ'], ['tpl', 'Mẫu chữ'], ['subs', 'Phụ đề']]; const cur = st.textSub || 'add';
+  b.append(el('div', { class: 'seg txtseg' }, ...tabs.map(([k, n]) => el('span', { class: k === cur ? 'sel' : '', onclick: () => { st.textSub = k; renderTextTab(); } }, n))));
+  const openEdit = () => { const t = st.plan && st.plan.titles[st.plan.titles.length - 1]; if (!t) return; select({ type: 'title', id: t.id }); if (isMobile()) { mobile(null); mobile('edit'); } };
+  if (cur === 'add') {
+    b.append(el('button', { class: 'btn primary addtext', onclick: () => { if (!st.plan) return toast('Tạo video trước rồi thêm chữ', true); addTitle('basic'); openEdit(); } }, icEl('text', 18), 'Thêm văn bản'),
+      el('div', { class: 'meta' }, 'Chữ thêm tại đầu phát. Chạm chữ trên màn hình để chỉnh, kéo để dời, kéo góc để phóng / xoay.'));
+    if (st.plan && st.plan.titles.length) { const L = el('div', { class: 'txtlist' }); st.plan.titles.forEach((t) => L.append(el('div', { class: 'txtit' + (st.sel && st.sel.type === 'title' && st.sel.id === t.id ? ' sel' : ''), onclick: () => { PLAY.seek(t.start + 0.05); select({ type: 'title', id: t.id }); if (isMobile()) { mobile(null); mobile('edit'); } } }, el('span', {}, (t.text || '').replace(/\s+/g, ' ') || '—'), el('small', {}, fmt(t.start))))); b.append(L); }
+  } else if (cur === 'tpl') {
+    const box = el('div', { class: 'tpls' });
+    Object.entries(HVTitles.TEMPLATES).forEach(([k, tp]) => { const cv = el('canvas', { width: 160, height: 100 }); box.append(el('div', { class: 'tp', onclick: () => { if (!st.plan) return toast('Tạo video trước rồi thêm chữ', true); addTitle(k); openEdit(); } }, cv, tp.vi)); tplThumb(cv, k, 160, 100); });
+    b.append(box);
+  } else b.append(HVSubs.panel());
 }
 
 // ---------- hiểu ý tưởng ----------
@@ -7659,8 +7757,9 @@ function animBox(t) {
   const tabs = [['aIn', 'Xuất hiện', HVTitles.ANIM_IN], ['aLoop', 'Động', HVTitles.ANIM_LOOP], ['aOut', 'Biến mất', HVTitles.ANIM_OUT]];
   const cur = st.animTab || 'aIn'; const def = tabs.find((x) => x[0] === cur);
   const box = el('div', { class: 'grp' });
-  box.append(el('div', { class: 'lb' }, 'Hoạt ảnh chữ'),
-    el('div', { class: 'seg', style: 'margin-bottom:8px' }, ...tabs.map(([k, n]) => el('span', { class: k === cur ? 'sel' : '', onclick: () => { st.animTab = k; renderInspector(); } }, n + (t[k] ? ' •' : '')))),
+  box.append(el('div', { class: 'seg', style: 'margin-bottom:8px' }, ...tabs.map(([k, n]) => el('span', { class: k === cur ? 'sel' : '', onclick: () => { st.animTab = k; renderInspector(); } }, n + (t[k] ? ' •' : '')))),
+    cur !== 'aLoop' && t[cur] ? (() => { const dk = cur === 'aIn' ? 'dIn' : 'dOut'; const dd = HVTitles.animDur(t, PLAY.canvas.width, PLAY.canvas.height); const nat = cur === 'aIn' ? dd.ni : dd.no;
+      return sl('Thời gian', 0.2, Math.max(0.6, Math.min(3, (t.dur || 3) * 0.6)), 0.05, +t[dk] > 0 ? +t[dk] : nat, (v) => v.toFixed(2) + 's', null, (v) => commit(() => { t[dk] = v; }, false)); })() : null,
     chips([['', 'Không']].concat(Object.entries(def[2])), t[cur] || '', async (k) => {
       commit(() => { t[cur] = k; t.userAnim = true;
         // hiệu ứng từng chữ cần đủ thời gian: kéo dài chữ nếu còn chỗ
@@ -7670,32 +7769,42 @@ function animBox(t) {
       const from = cur === 'aOut' ? Math.max(t.start, t.start + t.dur - dd.o - 0.5) : Math.max(0, t.start - 0.05);
       const len = cur === 'aOut' ? dd.o + 0.6 : cur === 'aLoop' ? 2.2 : dd.i + 0.7;
       clearTimeout(st._animPv); togglePlay(false); await PLAY.seek(from); togglePlay(true); st._animPv = setTimeout(() => togglePlay(false), len * 1000);
-    }),
-    el('div', { class: 'meta', style: 'margin-top:4px' }, 'Chọn “Không” ở cả ba mục để dùng chuyển động có sẵn của kiểu chữ mẫu.'));
+    }));
   return box;
 }
 function titlePanel(b, t) {
   const p = st.plan; const TT = PLAY.duration();
   const live = () => { GZ.draw(); TL.draw(); };
-  b.append(el('h4', {}, 'Chữ'), el('div', { class: 'meta' }, 'Kéo chữ trên màn hình để dời, kéo góc để phóng, kéo ⟳ để xoay. Kéo thanh chữ trên timeline để đổi lúc xuất hiện / độ dài.'));
+  // gọn như HV Album+: ô nhập + 2 thanh kéo, rồi các mục Mẫu / Phông / Màu / Hiệu ứng (mỗi lần một mục)
   let snap = null;
-  const tx = el('textarea', { class: 'tt', spellcheck: false, value: t.text || '' });
+  const tx = el('textarea', { class: 'tt', rows: 2, spellcheck: false, value: t.text || '', placeholder: 'Nhập văn bản' });
   tx.onfocus = () => { snap = snapshot(); }; tx.oninput = () => { t.text = tx.value; live(); }; tx.onchange = () => { if (snap) { st.undo.push(snap); st.redo = []; snap = null; } p.titlesEdited = true; saveSoon(); };
-  const sub = el('input', { type: 'text', value: t.sub || '', placeholder: 'Dòng phụ (không bắt buộc)' }); sub.oninput = () => { t.sub = sub.value; live(); }; sub.onchange = () => commit(() => {}, false);
-  const tpl = el('select', {}, ...Object.entries(HVTitles.TEMPLATES).map(([k, q]) => el('option', { value: k }, q.vi))); tpl.value = t.template;
-  tpl.onchange = () => commit(() => { t.template = tpl.value; t.mode = tpl.value === 'mask-big' ? 'mask' : 'overlay'; t.dur = Math.min(Math.max(t.dur, 1.2), TT - t.start); }, false);
-  const fnt = el('select', {}, el('option', { value: '' }, 'Theo hiệu ứng'), ...Object.entries(HVTitles.FONT_NAMES).map(([k, n]) => el('option', { value: k }, n))); fnt.value = t.font || ''; fnt.onchange = () => commit(() => { t.font = fnt.value || undefined; }, false);
-  const col = el('input', { type: 'color', value: t.color || '#ffffff' }); col.oninput = () => { t.color = col.value; live(); }; col.onchange = () => commit(() => {}, false);
-  const acc = el('input', { type: 'color', value: t.accent || '#ffd43b' }); acc.oninput = () => { t.accent = acc.value; live(); }; acc.onchange = () => commit(() => {}, false);
-  b.append(el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Nội dung'), tx, el('div', { style: 'height:6px' }), sub),
-    el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Kiểu chữ'), el('div', { class: 'small muted', style: 'margin:2px 0 4px' }, 'Mẫu'), tpl, el('div', { class: 'small muted', style: 'margin:8px 0 4px' }, 'Phông chữ'), fnt, sl('Cỡ chữ', 0.3, 3, 0.05, t.scale || 1, (v) => Math.round(v * 100) + '%', (v) => { t.scale = v; live(); }, () => commit(() => {}, false)), sl('Xoay', -180, 180, 1, Math.round((t.rot || 0) * 180 / Math.PI), (v) => v + '°', (v) => { t.rot = v * Math.PI / 180; live(); }, () => commit(() => {}, false)),
-      el('div', { class: 'row', style: 'margin-top:6px' }, el('span', { class: 'small muted' }, 'Màu chữ'), col, el('span', { class: 'small muted' }, 'Màu nhấn'), acc)),
-    animBox(t),
-    el('div', { class: 'grp' }, el('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, el('span', { class: 'small muted' }, 'Kiểu chữ và hoạt ảnh đang áp cho đoạn chữ này.'),
-      el('button', { class: 'btn small', onclick: () => commit(() => { const K = ['template', 'mode', 'font', 'scale', 'color', 'accent', 'aIn', 'aLoop', 'aOut', 'userAnim']; for (const q of p.titles) { if (q === t || q.template === 'end-card') continue; K.forEach((k) => { if (t[k] === undefined) delete q[k]; else q[k] = t[k]; }); } p.titlesEdited = true; toast('Đã áp kiểu chữ cho tất cả đoạn chữ'); }, false) }, 'Áp dụng cho tất cả chữ'))),
-    el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Vị trí'), chips([['top', 'Trên'], ['center', 'Giữa'], ['bottom', 'Dưới']], !t.dx && !t.dy ? t.pos || 'center' : '', (k) => commit(() => { t.pos = k; t.dx = 0; t.dy = 0; }, false))),
-    el('div', { class: 'grp' }, sl('Bắt đầu', 0, Math.max(0.1, TT - 0.4), 0.05, t.start, (v) => v.toFixed(2) + 's', (v) => { t.start = Math.min(v, TT - t.dur); live(); }, () => commit(() => {}, false)), sl('Độ dài', 0.4, Math.max(0.5, TT), 0.05, t.dur, (v) => v.toFixed(2) + 's', (v) => { t.dur = Math.min(v, TT - t.start); live(); }, () => commit(() => {}, false))),
-    el('div', { class: 'grp row' }, el('button', { class: 'btn small', onclick: () => { PLAY.seek(t.start); togglePlay(true); } }, '▶ Xem'), el('button', { class: 'btn small', onclick: () => { const c = JSON.parse(JSON.stringify(t)); c.id = 't' + uid(); c.start = Math.min(TT - c.dur, t.start + t.dur); commit(() => { p.titles.push(c); }, false); select({ type: 'title', id: c.id }); } }, 'Nhân bản'), el('button', { class: 'btn small', onclick: () => delTitle(t.id) }, '🗑 Xóa'), el('button', { class: 'btn small', onclick: () => select(null) }, '← Chung')));
+  const sub = el('input', { type: 'text', value: t.sub || '', placeholder: 'Dòng phụ (tùy chọn)' }); sub.oninput = () => { t.sub = sub.value; live(); }; sub.onchange = () => commit(() => {}, false);
+  b.append(el('div', { class: 'grp' }, tx, el('div', { style: 'height:6px' }), sub),
+    el('div', { class: 'grp' }, sl('Cỡ chữ', 0.3, 3, 0.05, t.scale || 1, (v) => Math.round(v * 100) + '%', (v) => { t.scale = v; live(); }, () => commit(() => {}, false)),
+      sl('Giãn chữ', -0.05, 0.6, 0.01, +t.track || 0, (v) => Math.round(v * 100), (v) => { t.track = v; live(); }, () => commit(() => {}, false))));
+  const tabs = [['tpl', 'Mẫu'], ['font', 'Phông'], ['color', 'Màu'], ['anim', 'Hiệu ứng']]; const cur = st.txtTab || 'anim';
+  b.append(el('div', { class: 'seg txtseg' }, ...tabs.map(([k, n]) => el('span', { class: k === cur ? 'sel' : '', onclick: () => { st.txtTab = k; renderInspector(); } }, n))));
+  const box = el('div', { class: 'grp' }); b.append(box);
+  if (cur === 'tpl') {
+    const g = el('div', { class: 'tpls mini' });
+    Object.entries(HVTitles.TEMPLATES).forEach(([k, tp]) => { if (k === 'end-card') return; const cv = el('canvas', { width: 120, height: 76 }); g.append(el('div', { class: 'tp' + (t.template === k ? ' sel' : ''), onclick: () => commit(() => { t.template = k; t.mode = k === 'mask-big' ? 'mask' : 'overlay'; t.dur = Math.min(Math.max(t.dur, 1.2), TT - t.start); }, false) }, cv, tp.vi)); tplThumb(cv, k, 120, 76); });
+    box.append(g);
+  } else if (cur === 'font') {
+    const g = el('div', { class: 'fontlist' });
+    [['', 'Theo mẫu', 'inherit']].concat(Object.entries(HVTitles.FONT_NAMES).map(([k, n]) => [k, n, HVTitles.FONTS[k]])).forEach(([k, n, fam]) => g.append(el('div', { class: 'fontit' + ((t.font || '') === k ? ' sel' : ''), style: fam === 'inherit' ? '' : 'font-family:' + fam, onclick: () => commit(() => { t.font = k || undefined; }, false) }, el('b', {}, 'Aa'), el('span', {}, n.replace(/ \(.*\)$/, '')))));
+    box.append(g);
+  } else if (cur === 'color') {
+    const SW = ['#ffffff', '#111111', '#ffd43b', '#ff6b6b', '#ff8fab', '#ffa94d', '#69db7c', '#4dabf7', '#9775fa', '#f8f0e3', '#c0eb75', '#63e6be'];
+    const row = (label, key, def) => { const c = el('input', { type: 'color', value: t[key] || def }); c.oninput = () => { t[key] = c.value; live(); }; c.onchange = () => commit(() => {}, false);
+      return el('div', { class: 'swrow' }, el('div', { class: 'small muted' }, label), el('div', { class: 'sws' }, ...SW.map((x) => el('span', { class: 'swc' + ((t[key] || def).toLowerCase() === x ? ' sel' : ''), style: 'background:' + x, onclick: () => commit(() => { t[key] = x; }, false) })), el('label', { class: 'swc pick', title: 'Màu khác' }, c))); };
+    box.append(row('Màu chữ', 'color', '#ffffff'), row('Màu nhấn', 'accent', '#ffd43b'));
+  } else box.append(animBox(t));
+  const act = (ic, label, fn) => el('button', { class: 'btn small', onclick: fn }, icEl(ic, 14), label);
+  b.append(el('div', { class: 'grp row', style: 'flex-wrap:wrap;gap:6px' },
+    act('copy', 'Nhân bản', () => { const c = JSON.parse(JSON.stringify(t)); c.id = 't' + uid(); c.start = Math.min(TT - c.dur, t.start + t.dur); commit(() => { p.titles.push(c); }, false); select({ type: 'title', id: c.id }); }),
+    act('trash', 'Xóa', () => delTitle(t.id)),
+    act('layers', 'Áp dụng cho tất cả chữ', () => commit(() => { const K = ['template', 'mode', 'font', 'scale', 'track', 'color', 'accent', 'aIn', 'aLoop', 'aOut', 'dIn', 'dOut', 'userAnim']; for (const q of p.titles) { if (q === t || q.template === 'end-card') continue; K.forEach((k) => { if (t[k] === undefined) delete q[k]; else q[k] = t[k]; }); } p.titlesEdited = true; toast('Đã áp kiểu chữ cho tất cả văn bản'); }, false))));
 }
 function musicPanel(b) {
   const p = st.plan; const TT = PLAY.duration(); const r = st.musicRange;
@@ -7706,8 +7815,13 @@ function musicPanel(b) {
       const pick = () => { const L = AUD.ensure(p); return L.find((q) => q.id === cur.id) || L[0]; };
       const fitRate = (sg, r) => { const L = p.audioSegs; const nx = Math.min(1e9, ...L.filter((q) => q !== sg && q.at > sg.at).map((q) => q.at)); sg.rate = r; if (sg.at + (sg.b - sg.a) / r > nx) sg.b = +(sg.a + (nx - sg.at) * r).toFixed(3); const sd = st.music ? st.music.duration : sg.b; if (sg.b > sd) sg.b = sd; };
       const rates = [0.5, 0.75, 1, 1.25, 1.5, 2];
-      const spd = el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Tốc độ đoạn âm thanh'), el('div', { class: 'chips' }, ...rates.map((r) => el('span', { class: 'c' + ((cur.rate || 1) === r ? ' sel' : ''), onclick: () => commit(() => { fitRate(pick(), r); }, false) }, r + 'x'))),
-        el('div', { class: 'meta' }, 'Nhanh / chậm làm giọng cao / trầm theo.'), el('button', { class: 'btn small', onclick: () => commit(() => { const r = cur.rate || 1; AUD.ensure(p).forEach((q) => fitRate(q, r)); }, false) }, 'Áp dụng cho tất cả đoạn âm thanh'));
+      const apply = (fn) => { commit(fn, false); AUD.prepare(st.plan).then(() => { if (PLAY.P.playing) { togglePlay(false); togglePlay(true); } }); };
+      const semiTxt = (v) => (v ? (v > 0 ? '+' : '') + v + ' cung' : 'Gốc');
+      const spd = el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Tempo & giọng'),
+        el('div', { class: 'chips' }, ...rates.map((r) => el('span', { class: 'c' + ((cur.rate || 1) === r ? ' sel' : ''), onclick: () => apply(() => { fitRate(pick(), r); }) }, r + 'x'))),
+        el('label', { class: 'swline' }, el('span', {}, 'Giữ cao độ giọng khi đổi tempo'), el('input', { type: 'checkbox', class: 'sw', checked: !!cur.keep, onchange: (e) => apply(() => { pick().keep = e.target.checked; }) })),
+        sl('Cao độ giọng', -6, 6, 1, +cur.semi || 0, semiTxt, null, (v) => apply(() => { pick().semi = v; })),
+        el('button', { class: 'btn small', onclick: () => apply(() => { const r = cur.rate || 1, k = !!cur.keep, se = +cur.semi || 0; AUD.ensure(p).forEach((q) => { fitRate(q, r); q.keep = k; q.semi = se; }); }) }, 'Áp dụng cho tất cả đoạn âm thanh'));
       const vol = el('div', { class: 'grp' }, sl('Âm lượng đoạn này', 0, 2, 0.05, cur.vol != null ? cur.vol : 1, (v) => Math.round(v * 100) + '%', null, (v) => commit(() => { pick().vol = v; }, false)),
         el('button', { class: 'btn small', onclick: () => commit(() => { const v = cur.vol != null ? cur.vol : 1; AUD.ensure(p).forEach((q) => { q.vol = v; }); }, false) }, 'Áp dụng cho tất cả đoạn âm thanh'));
       const ops = el('div', { class: 'grp row', style: 'flex-wrap:wrap;gap:6px' }, el('button', { class: 'btn small', onclick: () => AUD.split() }, icEl('scissors', 14), 'Tách tại đầu phát'), el('button', { class: 'btn small', onclick: () => AUD.del() }, icEl('trash', 14), 'Xóa đoạn'),
@@ -7915,6 +8029,7 @@ async function doExport(W, H, fps, q) {
   // máy tính: hỏi nơi lưu ngay lúc bấm (trình duyệt chỉ cho phép khi vừa bấm), xong là ghi thẳng vào đó
   let dir = null;
   if (!window.HVN && !isMobile() && window.showDirectoryPicker) { try { dir = await pickExportDir(false); } catch (e) { return; } }
+  if (st.plan) await AUD.prepare(st.plan); // giọng & tempo phải xử lý xong trước khi ghi tiếng (sau khi chọn nơi lưu để giữ quyền của cú bấm)
   const box = el('div', { class: 'box' }); const msg = el('div', { class: 'meta' }, 'Chuẩn bị…'); const bar = el('i', {});
   const warn = el('div', { class: 'warnbox' }, 'Giữ màn hình mở, không chuyển ứng dụng khi đang xuất.');
   box.append(el('h3', {}, 'Đang xuất video'), warn, msg, el('div', { class: 'pb', style: 'flex:none;width:100%;height:8px' }, bar), el('div', { class: 'row', style: 'margin-top:12px' }, el('button', { class: 'btn', onclick: () => EXP.stop() }, 'Hủy')));
