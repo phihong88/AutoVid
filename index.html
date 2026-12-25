@@ -433,7 +433,8 @@ body.manual #dirbar .acts { margin-left: auto; }
   <button data-m="music" data-ctx="main"><span data-ic="music"></span><span>Âm thanh</span></button>
   <button data-m="text" data-ctx="main"><span data-ic="text"></span><span>Văn bản</span></button>
   <button data-a="split" data-ctx="slot music"><span data-ic="scissors"></span><span>Tách</span></button>
-  <button data-a="del" data-ctx="slot music sfx title"><span data-ic="trash"></span><span>Xóa</span></button>
+  <button data-a="submulti" data-ctx="subs"><span data-ic="layers"></span><span>Chọn nhiều</span></button>
+  <button data-a="del" data-ctx="slot music sfx title subs"><span data-ic="trash"></span><span>Xóa</span></button>
   <button data-a="speed" data-ctx="slot-video music"><span data-ic="speed"></span><span>Tốc độ</span></button>
   <button data-a="audio" data-ctx="music slot-audio"><span data-ic="volume"></span><span>Âm lượng</span></button>
   <button data-a="tx-edit" data-ctx="title"><span data-ic="text"></span><span>Văn bản</span></button>
@@ -4893,11 +4894,11 @@ const TL = (() => {
     // bố cục làn theo chiều cao có sẵn (điện thoại gọn hơn)
     const avail = cv.parentElement.clientHeight || 192;
     // dòng ảnh/video cao (dễ chọn, kéo), dòng nhạc mỏng
-    if (avail < 190) { const vh = Math.max(56, Math.min(72, avail - 120)); Object.assign(L, { ruler: 0, rulerH: 18, sec: 19, secH: 7, vid: 29, vidH: vh, tit: 31 + vh, titH: 18, sbt: 50 + vh, sbtH: 7, sfx: 58 + vh, sfxH: 6, mus: 65 + vh, musH: Math.max(20, Math.min(28, avail - 67 - vh)), H: avail }); }
-    else if (typeof isMobile === 'function' && isMobile()) Object.assign(L, { ruler: 0, rulerH: 20, sec: 22, secH: 10, vid: 36, vidH: 74, tit: 114, titH: 22, sbt: 138, sbtH: 9, sfx: 149, sfxH: 9, mus: 160, musH: Math.min(30, avail - 162), H: Math.min(avail, 194) });
+    if (avail < 190) { const vh = Math.max(52, Math.min(72, avail - 126)); Object.assign(L, { ruler: 0, rulerH: 18, sec: 19, secH: 7, vid: 29, vidH: vh, tit: 31 + vh, titH: 18, sbt: 50 + vh, sbtH: 13, sfx: 64 + vh, sfxH: 6, mus: 71 + vh, musH: Math.max(18, Math.min(28, avail - 73 - vh)), H: avail }); }
+    else if (typeof isMobile === 'function' && isMobile()) Object.assign(L, { ruler: 0, rulerH: 20, sec: 22, secH: 10, vid: 36, vidH: 74, tit: 114, titH: 22, sbt: 138, sbtH: 16, sfx: 156, sfxH: 9, mus: 167, musH: Math.max(22, Math.min(30, avail - 169)), H: Math.min(avail, 200) });
     else { // PC: vạch mỏng thay thanh đoạn nhạc, làn chữ / phụ đề / âm hiệu ứng chỉ chiếm chỗ khi có nội dung, dòng ảnh dùng phần còn lại
       const pl = st.plan; const hasT = !!(pl && pl.titles && pl.titles.length), hasS = !!(pl && st.subs && st.subs.on !== false && window.HVSubs && HVSubs.lines().length), hasF = !!(pl && pl.sfx && pl.sfx.length);
-      const titH = hasT ? 22 : 0, sbtH = hasS ? 9 : 0, sfxH = hasF ? 10 : 0, musH = 32; const gap = 5;
+      const titH = hasT ? 22 : 0, sbtH = hasS ? 20 : 0, sfxH = hasF ? 10 : 0, musH = 32; const gap = 5;
       const fixed = 26 + gap + (titH ? titH + 2 : 0) + (sbtH ? sbtH + 2 : 0) + (sfxH ? sfxH + 2 : 0) + musH + 4;
       const vidH = Math.max(52, Math.min(240, avail - fixed)); let y = 26 + vidH + gap;
       const tit = y; y += titH ? titH + 2 : 0; const sbt = y; y += sbtH ? sbtH + 2 : 0; const sfx = y; y += sfxH ? sfxH + 2 : 0;
@@ -4951,6 +4952,7 @@ const TL = (() => {
         g.save(); g.beginPath(); g.rect(x, L.tit, w, L.titH); g.clip(); g.fillStyle = '#f2f2f3'; g.font = '600 10.5px system-ui'; g.fillText('T  ' + (t.text || '').replace(/\s+/g, ' '), x + 7, L.tit + L.titH / 2 + 4); g.restore();
       });
       if (window.HVSubs) HVSubs.tl(g, X, L.sbt, L.sbtH, rr);
+      if (T.marq) { g.fillStyle = 'rgba(255,216,77,.18)'; g.strokeStyle = 'rgba(255,216,77,.9)'; g.lineWidth = 1; g.fillRect(T.marq[0], L.sbt - 2, T.marq[1] - T.marq[0], L.sbtH + 4); g.strokeRect(T.marq[0] + 0.5, L.sbt - 1.5, T.marq[1] - T.marq[0], L.sbtH + 3); }
       (p.sfx || []).forEach((e, k) => { const x = X(ws() + e.time); if (x < -5 || x > W + 5) return; g.fillStyle = '#9a9aa2'; g.beginPath(); g.arc(x, L.sfx + 6, 4, 0, 7); g.fill(); if (st.sel && st.sel.type === 'sfx' && st.sel.k === k) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, L.sfx + 6, 7, 0, 7); g.stroke(); } });
     } else {
       g.fillStyle = '#6a6a70'; g.font = '12px system-ui';
@@ -5032,7 +5034,7 @@ const TL = (() => {
       const q = (p.titles || []).slice().reverse().find((ti) => t >= ws() + ti.start - 6 / T.pps && t <= ws() + ti.start + ti.dur + 6 / T.pps);
       if (q) { const xs = X(ws() + q.start), xe = xs + q.dur * T.pps; const on = st.sel && st.sel.type === 'title' && st.sel.id === q.id; const tol = on ? gripHit() : (T.touch ? 0 : 8); return { kind: 'title', id: q.id, mode: Math.abs(x - xs) < tol ? 'L' : Math.abs(x - xe) < tol ? 'R' : 'M' }; } // chọn đoạn chữ rồi kéo 2 mép để đổi thời gian hiện
     }
-    if (y >= L.sbt - 2 && y < L.sbt + L.sbtH + 2 && st.subs && st.subs.on !== false && window.HVSubs && HVSubs.lines().some((l) => t >= l.start - 0.1 && t <= l.end + 0.1)) return { kind: 'subs' };
+    if (y >= L.sbt - 3 && y < L.sbt + L.sbtH + 3 && st.subs && st.subs.on !== false && window.HVSubs) { const sw = HVSubs.tlHit(X, x, T.touch); if (sw) return { kind: 'subw', wi: sw.wi, mode: sw.mode }; if (st.subs.words && st.subs.words.length) return { kind: 'subarea', t }; }
     if (y >= L.sfx - 2 && y < L.sfx + L.sfxH + 2) { const k = (p.sfx || []).findIndex((e) => Math.abs(X(ws() + e.time) - x) < 8); if (k >= 0) return { kind: 'sfx', k }; }
     return { kind: 'empty', t };
   }
@@ -5063,7 +5065,7 @@ const TL = (() => {
     if (st.music && st.music.silent && y >= L.mus - 2 && y <= L.mus + L.musH + 2 && !(st.plan && st.plan.audioSegs) && T.cb.addMusic) { ptrs.delete(e.pointerId); T.cb.addMusic(); return; }
     const h = hit(x, y); const R = range();
     // kéo đầu phát: bấm trên thước hoặc bấm trúng vạch đầu phát
-    if (st.plan && h.kind !== 'trim' && (y < L.sec + L.secH + 2 || (Math.abs(x - X(ws() + (PLAY.P.T || 0))) < (e.pointerType === 'touch' ? 24 : 8) && y < L.mus - 4))) {
+    if (st.plan && h.kind !== 'trim' && (y < L.sec + L.secH + 2 || (h.kind !== 'subw' && h.kind !== 'subarea')) && (y < L.sec + L.secH + 2 || (Math.abs(x - X(ws() + (PLAY.P.T || 0))) < (e.pointerType === 'touch' ? 24 : 8) && y < L.mus - 4))) {
       T.drag = { h, kind: 'scrub', x0: x, y0: y, moved: true, id: e.pointerId }; T.cb.pause && T.cb.pause(); scrubTo(x); return;
     }
     T.drag = { h, x0: x, y0: y, sx0: T.sx, moved: false, touch: e.pointerType === 'touch', id: e.pointerId };
@@ -5076,7 +5078,12 @@ const TL = (() => {
     else if (h.kind === 'edge') { const a = st.plan.slots[h.k], b = st.plan.slots[h.k + 1]; T.drag.kind = 'edge'; T.drag.k = h.k; T.drag.t0 = a.t1; T.drag.lo = a.t0 + 0.15; T.drag.hi = b.t1 - 0.15; if (st.plan.manual) { T.drag.man = T.cb.manualEdgeStart(h.k); T.drag.lo = a.t0 + 0.2; T.drag.hi = a.t1 + 600; } T.drag.snap = T.cb.snapshot(); T.cb.pause && T.cb.pause(); }
     else if (h.kind === 'aseg') { const snap0 = T.cb.snapshot(); const sg = AUD.ensure(st.plan).find((q) => q.id === h.id) || st.plan.audioSegs[0]; T.drag.kind = 'aseg'; T.drag.h = Object.assign({}, h, { id: sg.id }); T.drag.o = Object.assign({}, sg); T.drag.snap = snap0; T.cb.pause && T.cb.pause(); }
     else if (h.kind === 'title') { const q = st.plan.titles.find((t) => t.id === h.id); T.drag.kind = 'title'; T.drag.s0 = q.start; T.drag.d0 = q.dur; T.drag.snap = T.cb.snapshot(); T.cb.select({ type: 'title', id: h.id }); }
-    else if (h.kind === 'subs') { T.drag.kind = 'pan'; T.cb.select({ type: 'subs' }); }
+    else if (h.kind === 'subarea') { T.drag.kind = 'submarq'; T.cb.pause && T.cb.pause(); } // bôi chọn nhiều chữ: kéo trên chỗ trống của làn phụ đề
+    else if (h.kind === 'subw' && (e.shiftKey || st.subMulti) && st.sel && st.sel.type === 'subs' && st.sel.wi != null && !(st.subMulti && HVSubs.selIdx().length > 1 && HVSubs.selIdx().includes(h.wi))) { const a = st.sel.wi, b = h.wi; const ix = []; for (let k = Math.min(a, b); k <= Math.max(a, b); k++) ix.push(k); T.drag = null; T.cb.select({ type: 'subs', wi: a, wis: ix }); draw(); return; }
+    else if (h.kind === 'subw' && HVSubs.selIdx().length > 1 && HVSubs.selIdx().includes(h.wi)) { const ix = HVSubs.selIdx().slice().sort((p, q) => p - q); T.drag.kind = 'subgrp'; T.drag.ix = ix; T.drag.o = ix.map((k) => ({ start: st.subs.words[k].start, end: st.subs.words[k].end })); T.cb.pause && T.cb.pause(); }
+    else if (h.kind === 'subw') { const w = st.subs.words[h.wi]; T.drag.kind = 'subw'; T.drag.o = { start: w.start, end: w.end }; T.cb.pause && T.cb.pause();
+      const was = st.sel && st.sel.type === 'subs' && st.sel.wi === h.wi; T.drag.dbl = was && T.lastSubTap && Date.now() - T.lastSubTap < 450; T.lastSubTap = Date.now();
+      if (!was) { T.cb.select({ type: 'subs', wi: h.wi }); if (h.mode === 'M') T.drag.h = Object.assign({}, h, { mode: 'M' }); } }
     else T.drag.kind = 'pan';
   }
   function move(e) {
@@ -5100,6 +5107,9 @@ const TL = (() => {
       const now = performance.now(); if (!d.lastAud || now - d.lastAud > 220) { d.lastAud = now; PLAY.auditionAt(at, 0.6); }
       draw(); T.cb.rangeChanged && T.cb.rangeChanged(false); return;
     }
+    if (d.kind === 'subw') { HVSubs.wordDrag(d.h.wi, d.h.mode, d.o, (x - d.x0) / T.pps); draw(); T.cb.subsMoved && T.cb.subsMoved(); return; }
+    if (d.kind === 'subgrp') { HVSubs.groupDrag(d.ix, d.o, (x - d.x0) / T.pps); draw(); T.cb.subsMoved && T.cb.subsMoved(); return; }
+    if (d.kind === 'submarq') { d.x1 = x; T.marq = [Math.min(d.x0, x), Math.max(d.x0, x)]; draw(); return; }
     if (d.kind === 'slot') { const t = tAt(x); const i = st.plan.slots.findIndex((s) => t >= s.t0 && t < s.t1); d.over = i; draw(); return; }
     if (d.kind === 'aseg') { // dời / kéo mép đoạn âm thanh, không chồng lên đoạn bên cạnh, hít vào đầu phát & mép đoạn khác
       const L0 = st.plan.audioSegs; const sg = L0.find((q) => q.id === d.h.id); if (!sg) return; const o = d.o, r = o.rate || 1, len = (o.b - o.a) / r;
@@ -5140,6 +5150,9 @@ const TL = (() => {
     const d = T.drag;
     if (d && d.kind === 'scrub' && d.id === e.pointerId) { T.drag = null; draw(); return; } if (!d || (e.pointerId != null && d.id !== e.pointerId)) return; T.drag = null; T.audition = null;
     const h = d.h;
+    if (d.kind === 'subgrp') { if (d.moved) saveSoon(); draw(); return; }
+    if (d.kind === 'submarq') { const m = T.marq; T.marq = null; if (d.moved && m) { const ix = HVSubs.wordsIn(X, m[0], m[1]); if (ix.length) T.cb.select({ type: 'subs', wi: ix[0], wis: ix }); } else T.cb.select(null); draw(); return; }
+    if (d.kind === 'subw') { if (d.moved) { saveSoon(); } else if (d.dbl) HVSubs.editLine(h.wi); else { const w = st.subs.words[h.wi]; if (w && st.plan) T.cb.seek(Math.max(0, w.start + (st.subs.shift || 0) - st.plan.music.start - 0.05)); } draw(); return; }
     if (d.kind === 'music') {
       if (!d.moved) { // bấm vào thanh nhạc: chọn để chỉnh âm thanh, hoặc nghe từ chỗ bấm
         if (st.plan && h.kind === 'mbody') T.cb.select({ type: 'music' });
@@ -6264,7 +6277,7 @@ function init() {
   syncPicks();
   PLAY.setup($('#gl'));
   PLAY.P.onTime = onTime; PLAY.P.onEnd = () => playIcon(false);
-  TL.init($('#tl'), st, { addMusic: pickMusicFile, manualEdgeStart, manualEdgeMove, manualTrimStart, openTrans, select: selectFromTL, seek: (t) => { PLAY.seek(t); }, swap: (a, b) => (st.plan && st.plan.manual ? manualMove(a, b) : swapSlots(a, b)), snapshot, titlesChanged, audChanged: (final, snap) => { if (final) { if (snap) { st.undo.push(snap); st.redo = []; } afterEdit(true); if (PLAY.P.playing) { togglePlay(false); togglePlay(true); } } }, rangeChanged, pause: () => togglePlay(false), zoomed: syncZoom, drawn: () => syncMute(), edgeMove, edgeDone });
+  TL.init($('#tl'), st, { subsMoved: () => { try { PLAY.refresh(); GZ.draw(); } catch (_) {} }, addMusic: pickMusicFile, manualEdgeStart, manualEdgeMove, manualTrimStart, openTrans, select: selectFromTL, seek: (t) => { PLAY.seek(t); }, swap: (a, b) => (st.plan && st.plan.manual ? manualMove(a, b) : swapSlots(a, b)), snapshot, titlesChanged, audChanged: (final, snap) => { if (final) { if (snap) { st.undo.push(snap); st.redo = []; } afterEdit(true); if (PLAY.P.playing) { togglePlay(false); togglePlay(true); } } }, rangeChanged, pause: () => togglePlay(false), zoomed: syncZoom, drawn: () => syncMute(), edgeMove, edgeDone });
   renderEdbar();
   // nút loa đầu thanh video: tắt/bật toàn bộ âm thanh gốc
   const bm = el('button', { id: 'bMuteAll', class: 'tlmute', title: 'Tắt / bật toàn bộ âm thanh gốc', onclick: () => { if (!st.plan) return; commit(() => { st.plan.settings.muteOrig = !st.plan.settings.muteOrig; }, false); syncMute(); toast(st.plan.settings.muteOrig ? 'Đã tắt toàn bộ âm thanh gốc' : 'Đã bật âm thanh gốc'); } });
@@ -6354,7 +6367,8 @@ function bind() {
   const txOpen = (k) => () => { st.txtTab = k; if (k === 'edit') st.focusText = true; renderInspector(); mobile(null); mobile('edit'); };
   const MA = { back: () => { mobile(null); select(null); }, textedit: () => { mobile(null); mobile('edit'); }, 'tx-edit': txOpen('edit'), 'tx-tpl': txOpen('tpl'), 'tx-adjust': txOpen('adjust'), 'tx-anim': txOpen('anim'),
     split: () => (st.sel && st.sel.type === 'music' ? AUD.split() : splitAtPlayhead()),
-    del: () => (st.sel && st.sel.type === 'music' ? AUD.del() : st.sel && st.sel.type === 'title' ? delTitle(st.sel.id) : st.sel && st.sel.type === 'sfx' ? commit(() => { st.plan.sfx.splice(st.sel.k, 1); st.sel = null; }) : deleteSlot(curSlot())), speed: () => (st.sel && st.sel.type === 'music' ? AUD.panel('speed') : openSlotTab('speed')), audio: () => { if (st.sel && st.sel.type === 'music') AUD.panel('vol'); else openSlotTab('audio'); }, filter: () => openSlotTab('color'), frame: () => openSlotTab('frame'), swap: () => openSlotTab('clip') };
+    submulti: () => { st.subMulti = !st.subMulti; const bt = document.querySelector('#mobnav button[data-a="submulti"]'); if (bt) bt.classList.toggle('on', st.subMulti); toast(st.subMulti ? 'Chọn nhiều: chạm chữ cuối để chọn cả đoạn từ chữ đang chọn tới đó, kéo một chữ trong nhóm để dời cả nhóm' : 'Đã tắt chọn nhiều'); },
+    del: () => (st.sel && st.sel.type === 'subs' ? HVSubs.delSel() : st.sel && st.sel.type === 'music' ? AUD.del() : st.sel && st.sel.type === 'title' ? delTitle(st.sel.id) : st.sel && st.sel.type === 'sfx' ? commit(() => { st.plan.sfx.splice(st.sel.k, 1); st.sel = null; }) : deleteSlot(curSlot())), speed: () => (st.sel && st.sel.type === 'music' ? AUD.panel('speed') : openSlotTab('speed')), audio: () => { if (st.sel && st.sel.type === 'music') AUD.panel('vol'); else openSlotTab('audio'); }, filter: () => openSlotTab('color'), frame: () => openSlotTab('frame'), swap: () => openSlotTab('clip') };
   $$('#mobnav button[data-a]').forEach((b) => (b.onclick = () => { if ((st.plan || b.dataset.a === 'back') && !b.disabled && MA[b.dataset.a]) MA[b.dataset.a](); }));
   $$('.sheet-grip').forEach((g) => (g.onclick = () => { if (g._dragged) { g._dragged = false; return; } mobile(null); }));
   // kéo đầu bảng lên / xuống để mở rộng / thu nhỏ (như HV Album+), nhớ chiều cao mỗi bảng; kéo xuống sát đáy là đóng
@@ -6381,7 +6395,7 @@ function bind() {
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveSession(); }
-    else if (e.key === 'Delete' || e.key === 'Backspace') { if (st.sel && st.sel.type === 'title') delTitle(st.sel.id); else if (st.sel && st.sel.type === 'slot') deleteSlot(st.sel.i); else if (st.sel && st.sel.type === 'sfx') commit(() => { st.plan.sfx.splice(st.sel.k, 1); st.sel = null; }); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { if (st.sel && st.sel.type === 'subs' && st.sel.wi != null) HVSubs.delSel(); else if (st.sel && st.sel.type === 'title') delTitle(st.sel.id); else if (st.sel && st.sel.type === 'slot') deleteSlot(st.sel.i); else if (st.sel && st.sel.type === 'sfx') commit(() => { st.plan.sfx.splice(st.sel.k, 1); st.sel = null; }); }
     else if (e.key === 'Escape') select(null);
     else if (e.key === 'ArrowLeft' && st.plan) PLAY.seek(PLAY.P.T - 1 / 30 * (e.shiftKey ? 30 : 1));
     else if (e.key === 'ArrowRight' && st.plan) PLAY.seek(PLAY.P.T + 1 / 30 * (e.shiftKey ? 30 : 1));
@@ -6835,6 +6849,37 @@ const HVSubs = (() => {
     });
   }
   // các điểm tiếng bật lên rõ (đỉnh độ tăng năng lượng) — dùng để đặt chữ AI không nghe ra vào đúng lúc cất tiếng
+  // điểm bật tiếng trong dải giọng người (250–3500 Hz, phổ thay đổi) kèm độ mạnh → [t, s, t, s, …]; tiếng trống/bass ít ảnh hưởng
+  function sylOnsets(pcm, a) {
+    const SR = 16000, N = 512, HOP = 160, nF = Math.floor((pcm.length - N) / HOP); if (nF < 20) return [];
+    const win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+    const b0 = Math.floor(250 / (SR / N)), b1 = Math.ceil(3500 / (SR / N)), nb = b1 - b0; const re = new Float32Array(N), im = new Float32Array(N);
+    const rev = new Uint16Array(N); for (let i = 0, j = 0; i < N; i++) { rev[i] = j; let bit = N >> 1; while (j & bit) { j ^= bit; bit >>= 1; } j |= bit; }
+    const M = new Float32Array(nF * nb);
+    for (let f = 0; f < nF; f++) {
+      const o = f * HOP; for (let i = 0; i < N; i++) { re[rev[i]] = pcm[o + i] * win[i]; im[rev[i]] = 0; }
+      for (let len = 2; len <= N; len <<= 1) { const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang); for (let i = 0; i < N; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const ur = re[i + k], ui = im[i + k], j = i + k + len / 2, vr = re[j] * cr - im[j] * ci, vi = re[j] * ci + im[j] * cr; re[i + k] = ur + vr; im[i + k] = ui + vi; re[j] = ur - vr; im[j] = ui - vi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } }
+      for (let k = 0; k < nb; k++) M[f * nb + k] = Math.hypot(re[b0 + k], im[b0 + k]);
+    }
+    // tách phần có cao độ (giọng, kéo dài theo thời gian) khỏi phần đập (trống, trải dọc mọi tần số): mặt nạ theo trung vị ngang / dọc
+    const H = new Float32Array(nF * nb); const tmp = new Float32Array(17); const med = (arr, n) => { const b = arr.subarray(0, n); b.sort(); return b[n >> 1]; };
+    const PT = 8, PF = 8;
+    for (let f = 0; f < nF; f++) for (let k = 0; k < nb; k++) {
+      let n = 0; for (let d = -PT; d <= PT; d += 2) { const ff = f + d; if (ff >= 0 && ff < nF) tmp[n++] = M[ff * nb + k]; } const mh = med(tmp, n);
+      n = 0; for (let d = -PF; d <= PF; d += 2) { const kk = k + d; if (kk >= 0 && kk < nb) tmp[n++] = M[f * nb + kk]; } const mp = med(tmp, n);
+      const v = M[f * nb + k]; H[f * nb + k] = v * (mh * mh) / (mh * mh + mp * mp + 1e-12);
+    }
+    const flux = new Float32Array(nF); for (let f = 1; f < nF; f++) { let fl = 0; for (let k = 0; k < nb; k++) { const d = Math.log(1 + 40 * H[f * nb + k]) - Math.log(1 + 40 * H[(f - 1) * nb + k]); if (d > 0) fl += d; } flux[f] = fl; }
+    const sm = new Float32Array(nF); for (let f = 1; f < nF - 1; f++) sm[f] = (flux[f - 1] + 2 * flux[f] + flux[f + 1]) / 4;
+    const out = []; let last = -1e9; const W = 100;
+    for (let f = 2; f < nF - 2; f++) {
+      if (!(sm[f] > sm[f - 1] && sm[f] >= sm[f + 1])) continue;
+      let mu = 0, n = 0; for (let k = Math.max(0, f - W); k < Math.min(nF, f + W); k += 4) { mu += sm[k]; n++; } mu /= Math.max(1, n);
+      if (sm[f] < mu * 1.25 || f - last < 7) continue;
+      out.push(+(a + (f * HOP + N / 2 - 80) / SR).toFixed(3), +(sm[f] / (mu + 1e-6)).toFixed(2)); last = f;
+    }
+    return out;
+  }
   function onsetList(pcm, a) {
     const SR = 16000, HOP = 160; const nF = Math.floor(pcm.length / HOP); if (nF < 20) return [];
     const le = new Float32Array(nF); for (let f = 0; f < nF; f++) { let e = 0; for (let i = f * HOP, j = i + HOP; i < j; i++) e += pcm[i] * pcm[i]; le[f] = Math.log(1e-7 + e / HOP); }
@@ -6916,9 +6961,11 @@ onmessage = async (e) => { const m = e.data;
       const o = await pipe.model.generate(Object.assign({}, feats, { decoder_input_ids: new T.Tensor('int64', [BigInt(sot)], [1, 1]), max_new_tokens: 1 }));
       const ids = (o.sequences || o).tolist()[0]; const tok = Number(ids[ids.length - 1]); const hit = Object.entries(gc.lang_to_id || {}).find(([, v]) => v === tok);
       postMessage({ done: m.cid, data: hit ? hit[0].replace(/[<|>]/g, '') : null });
-    } else if (m.type === 'dispose') { if (pipe) { try { await pipe.dispose(); } catch (_) {} pipe = null; } postMessage({ done: m.cid }); }
+    } else if (m.type === 'syl') { postMessage({ done: m.cid, data: sylOnsets(m.pcm, m.a) }); }
+    else if (m.type === 'dispose') { if (pipe) { try { await pipe.dispose(); } catch (_) {} pipe = null; } postMessage({ done: m.cid }); }
   } catch (err) { postMessage({ fail: m.cid, msg: String((err && err.message) || err) }); }
-};`;
+};
+${sylOnsets.toString()}`;
   let WK = null, WKBAD = false;
   function worker() {
     if (WK || WKBAD) return WK;
@@ -7049,7 +7096,7 @@ onmessage = async (e) => { const m = e.data;
         raw.sort((x, y) => x.start - y.start);
       }
       const res = snapOnsets(clean(raw), pcm, a);
-      res.vad = vocalRegions(pcm, res, a); res.on = onsetList(pcm, a); res.lang = lang;
+      res.vad = vocalRegions(pcm, res, a); res.on = onsetList(pcm, a); res.on2 = await (async () => { const w = worker(); if (w) { try { const c = pcm.slice(); return await w.call({ type: 'syl', pcm: c, a }, [c.buffer], 120000); } catch (e) { console.warn('syl worker', e); } } return sylOnsets(pcm, a); })(); res.lang = lang;
       return res;
     } finally {
       if (pipe) { try { await pipe.dispose(); } catch (_) {} }
@@ -7118,7 +7165,7 @@ onmessage = async (e) => { const m = e.data;
       const rw = r.reduce((a, x, k) => a + x.tw + (k ? sp : 0), 0); let x = (W - rw) / 2; const y = y0 + (ri - (rows.length - 1) / 2) * lh;
       if (D.box === 'bar') { g.save(); g.shadowBlur = 0; g.fillStyle = 'rgba(0,0,0,.58)'; rrect(g, x - base * 0.4, y - lh * 0.5, rw + base * 0.8, lh, base * 0.3); g.fill(); g.restore(); }
       r.forEach((wd) => {
-        const k = wi++; const started = mt >= wd.start - 0.05, now = started && mt < wd.end + 0.05;
+        const k = wi++; const nxw = ln.words[k + 1]; const started = mt >= wd.start - 0.05, now = started && mt < Math.min(wd.end, nxw ? nxw.start - 0.05 : wd.end + 0.05);
         const prog = Math.max(0, Math.min(1, (mt - wd.start + 0.05) / Math.max(0.08, Math.min(0.6, wd.end - wd.start))));
         const base0 = colorOf(k), hot = D.multi ? colorOf(k) : hi;
         if (mode === 'reveal' && !started) { x += wd.tw + sp; return; }
@@ -7169,8 +7216,9 @@ onmessage = async (e) => { const m = e.data;
       el('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, alignBtn, el('label', { class: 'btn small' }, fin, 'Nhập .lrc / .srt'), S && S.words && S.words.length ? el('button', { class: 'btn small', onclick: () => { const blob = new Blob([toSrt()], { type: 'text/plain' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (st.musicName || 'phu-de').replace(/\.[^.]+$/, '') + '.srt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } }, 'Xuất .srt') : null),
       S && S.words && S.words.length ? el('div', { class: 'row' }, el('button', { class: 'btn small', onclick: editDialog }, 'Sửa lời')) : '', bar, stat,
       el('div', { class: 'lb2' }, 'Mô hình nghe tiếng hát'), el('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, mSel, lSel));
-    if (S && S.words && S.words.length && !isMobile()) box.append(el('div', { class: 'meta', style: 'margin-top:8px' }, 'Kiểu chữ, trang trí, màu, cỡ, vị trí: bấm vào phụ đề trên màn hình xem trước hoặc thanh vàng trên timeline, bảng chỉnh hiện ở cột phải.'));
-    if (S && S.words && S.words.length && isMobile()) stylePart(box, S);
+    // kiểu hiển thị lời luôn chọn được ngay tại đây (chưa có phụ đề thì nhớ để áp khi căn lời xong)
+    box.append(el('div', { class: 'lb', style: 'margin-top:12px' }, 'Kiểu hiển thị lời'));
+    { const has = !!(S && S.words && S.words.length); stylePart(box, has ? S : subPref(), !has); }
     return box;
   }
   // bù trễ chỉ cho khung xem trước (máy chậm / loa trễ): video xuất ra luôn khớp đúng mốc
@@ -7185,19 +7233,21 @@ onmessage = async (e) => { const m = e.data;
     b.append(el('div', { class: 'grp' }, el('div', { class: 'lb' }, 'Cho phụ đề hiện sớm hơn khi xem thử'), el('div', { class: 'row', style: 'gap:8px;align-items:center' }, rg, lv),
       el('div', { class: 'small muted' }, 'Chỉ dùng khi máy hơi lag làm chữ hiện chậm hơn tiếng lúc xem thử. Video xuất ra không bị ảnh hưởng, luôn khớp đúng mốc.')));
   }
-  function stylePart(box, S) {
+  function subPref() { if (!st.subPref) { try { st.subPref = JSON.parse(localStorage.getItem('hv.subPref') || 'null'); } catch (_) {} } return st.subPref || (st.subPref = { mode: 'karaoke', pos: 'bottom', size: 1, color: '#FFD84D' }); }
+  function stylePart(box, S, pref) {
+    if (pref) { const sv = () => setTimeout(() => { try { localStorage.setItem('hv.subPref', JSON.stringify(S)); } catch (_) {} }, 0); box.addEventListener('click', sv); box.addEventListener('change', sv); }
     {
       const seg = (key, opts) => el('div', { class: 'seg' }, ...opts.map(([v, t]) => el('span', { class: (S[key] || opts[0][0]) === v ? 'sel' : '', onclick: () => { S[key] = v; touch(); saveSoon(); refresh(); } }, t)));
       box.append(
-        el('label', { class: 'row subon' }, el('input', { type: 'checkbox', checked: S.on !== false, onchange: (e) => { S.on = e.target.checked; saveSoon(); refresh(); } }), 'Hiện phụ đề trên video'),
+        pref ? '' : el('label', { class: 'row subon' }, el('input', { type: 'checkbox', checked: S.on !== false, onchange: (e) => { S.on = e.target.checked; saveSoon(); refresh(); } }), 'Hiện phụ đề trên video'),
         el('div', { class: 'lb2' }, 'Kiểu chữ'), el('div', { class: 'substyles' }, ...[['karaoke', 'Tô theo tiếng'], ['sweep', 'Quét kara'], ['reveal', 'Hiện từng tiếng'], ['word', 'Từng chữ lớn'], ['line', 'Cả câu']].map(([v, t]) => el('span', { class: (S.mode || 'karaoke') === v ? 'sel' : '', onclick: () => { S.mode = v; touch(); saveSoon(); refresh(); } }, t))),
         el('div', { class: 'lb2' }, 'Trang trí'), el('div', { class: 'substyles' }, ...[['box', '', 'Viền đen'], ['box', 'bar', 'Nền mờ'], ['box', 'pill', 'Nền màu chữ hát']].map(([k, v, t]) => el('span', { class: ((S.deco || {}).box || '') === v ? 'sel' : '', onclick: () => { S.deco = Object.assign({}, S.deco, { box: v }); saveSoon(); refresh(); } }, t)),
           ...[['glow', 'Phát sáng'], ['multi', 'Nhiều màu']].map(([k, t]) => el('span', { class: (S.deco || {})[k] ? 'sel tg' : 'tg', onclick: () => { S.deco = Object.assign({}, S.deco, { [k]: !(S.deco || {})[k] }); saveSoon(); refresh(); } }, t))),
         el('div', { class: 'lb2' }, 'Vị trí'), seg('pos', [['bottom', 'Dưới'], ['middle', 'Giữa'], ['top', 'Trên']]),
         el('div', { class: 'lb2' }, 'Màu nhấn'), el('div', { class: 'subcols' }, ...['#FFD84D', '#E8E8EC', '#FF5C8A', '#7CFF6B', '#FFFFFF'].map((c) => el('span', { class: (S.color || '#FFD84D') === c ? 'on' : '', style: 'background:' + c, onclick: () => { S.color = c; saveSoon(); refresh(); } }))),
         el('div', { class: 'lb2' }, 'Cỡ chữ'), el('input', { type: 'range', min: 0.6, max: 1.6, step: 0.05, value: S.size || 1, oninput: (e) => { S.size = +e.target.value; PLAY.refresh && PLAY.refresh(); GZ.draw(); }, onchange: () => saveSoon() }),
-        el('div', { class: 'lb2' }, 'Khớp nhạc (sớm / muộn)'), el('input', { type: 'range', min: -1, max: 1, step: 0.05, value: S.shift || 0, oninput: (e) => { S.shift = +e.target.value; touch(); GZ.draw(); TL.draw(); }, onchange: () => { saveSoon(); refresh(); } }),
-        el('div', { class: 'row' }, el('button', { class: 'btn small', onclick: () => { st.subs = null; saveSoon(); refresh(); } }, 'Xóa phụ đề')));
+        pref ? '' : el('div', { class: 'lb2' }, 'Khớp nhạc (sớm / muộn)'), pref ? '' : el('input', { type: 'range', min: -1, max: 1, step: 0.05, value: S.shift || 0, oninput: (e) => { S.shift = +e.target.value; touch(); GZ.draw(); TL.draw(); }, onchange: () => { saveSoon(); refresh(); } }),
+        pref ? el('div', { class: 'meta' }, 'Chọn trước kiểu hiển thị — áp ngay khi căn lời xong.') : el('div', { class: 'row' }, el('button', { class: 'btn small', onclick: () => { st.subs = null; saveSoon(); refresh(); } }, 'Xóa phụ đề')));
     }
   }
   function refresh() { try { renderTextTab(); } catch (_) {} try { if (st.sel && st.sel.type === 'subs') renderInspector(); } catch (_) {} try { TL.draw(); GZ.draw(); } catch (_) {} }
@@ -7210,9 +7260,10 @@ onmessage = async (e) => { const m = e.data;
     const stop = el('button', { class: 'btn small', style: 'margin:4px 0', onclick: () => { cancel(); stop.disabled = true; stop.textContent = 'Đang dừng…'; } }, 'Dừng nghe'); if (stat.parentNode) stat.parentNode.insertBefore(stop, stat);
     const set = (t, p) => { stat.textContent = t; const i = bar.firstChild; if (p >= 0) { bar.classList.remove('ind'); i.style.width = Math.round(p * 100) + '%'; } else bar.classList.add('ind'); };
     try {
-      const words = await transcribe(buf, a, b, { model, lyrics: st.subLyrics || '', lang: st.subLang || 'auto', onStatus: (t, p) => { clearInterval(tick); if (p < 0) { const base = t; tick = setInterval(() => set(`${base} ${Math.round((performance.now() - t0) / 1000)} giây`, -1), 1000); } set(t, p); } });
+      const segL = `Đoạn ${fmt(a).replace(/\.\d$/, '')}–${fmt(b).replace(/\.\d$/, '')} (${Math.round(b - a)} giây) · `;
+      const words = await transcribe(buf, a, b, { model, lyrics: st.subLyrics || '', lang: st.subLang || 'auto', onStatus: (t0, p) => { const t = segL + t0; clearInterval(tick); if (p < 0) { const base = t; tick = setInterval(() => set(`${base} ${Math.round((performance.now() - t0) / 1000)} giây`, -1), 1000); } set(t, p); } });
       clearInterval(tick);
-      const asr0 = { name: st.musicName, a, b, words: words.map((w) => Object.assign({}, w)), vad: words.vad || [], on: words.on || [], lang: words.lang || 'vi' };
+      const asr0 = { name: st.musicName, a, b, words: words.map((w) => Object.assign({}, w)), vad: words.vad || [], on: words.on || [], on2: words.on2 || [], lang: words.lang || 'vi' };
       const alAll = alignLyrics(words, st.subLyrics, asr0); words.splice(0, words.length, ...((alAll || []).filter((w) => w.end >= a && w.start <= b)));
       if (!words.length) { const k3 = st.subs || (st.subs = { on: true, words: [], v: 0 }); k3.asr = asr0; saveSoon(); set('Không khớp được lời với tiếng hát. Kiểm tra lời đã dán có đúng bài / đúng đoạn nhạc không.', 1); toast('Không khớp được lời với tiếng hát', true); return; }
       if (!words.length) { set('Không nghe được lời hát trong đoạn nhạc này.', 1); toast('Không nghe được lời hát', true); const k2 = st.subs || (st.subs = { on: true, words: [], v: 0 }); k2.cov = (k2.cov || []).concat([{ name: st.musicName, a, b }]); return; }
@@ -7220,7 +7271,7 @@ onmessage = async (e) => { const m = e.data;
       const old = (keep.words || []).filter((w) => w.end < a || w.start > b); // giữ phụ đề ngoài đoạn vừa nghe
       const cov = ((keep.cov || []).filter((c) => c.name === st.musicName)).concat([{ name: st.musicName, a, b }]);
       keep.asr = asr0; const aligned = words.length;
-      st.subs = { on: true, mode: keep.mode || 'karaoke', pos: keep.pos || 'bottom', size: keep.size || 1, color: keep.color || '#FFD84D', shift: keep.shift || 0, cov, asr: keep.asr, words: old.concat(words).sort((x, y) => x.start - y.start), v: (keep.v || 0) + 1 };
+      const pf = subPref(); st.subs = { on: true, mode: keep.mode || pf.mode || 'karaoke', pos: keep.pos || pf.pos || 'bottom', size: keep.size || pf.size || 1, color: keep.color || pf.color || '#FFD84D', deco: keep.deco || pf.deco, shift: keep.shift || 0, cov, asr: keep.asr, words: old.concat(words).sort((x, y) => x.start - y.start), v: (keep.v || 0) + 1 };
       saveSoon(); toast(aligned ? `Đã căn ${lines().length} câu theo lời bài hát` : `Đã tạo ${lines().length} câu phụ đề`); refresh();
     } catch (e) {
       clearInterval(tick); console.error('subs', e);
@@ -7249,13 +7300,63 @@ onmessage = async (e) => { const m = e.data;
   }
   const lev = (a, b) => { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; };
   function wsim(a, b) {
-    if (!a.f || !b.f) return 0; if (a.x === b.x) return 1; if (a.f === b.f) return 0.8;
-    const s = 1 - lev(a.f, b.f) / Math.max(a.f.length, b.f.length); return s >= 0.5 ? s * 0.65 : 0;
+    if (!a.f || !b.f) return 0; const rw = b.rw || 1; if (a.x === b.x) return rw; if (a.f === b.f) return 0.8 * rw;
+    const s = 1 - lev(a.f, b.f) / Math.max(a.f.length, b.f.length); return s >= 0.5 ? s * 0.65 * rw : 0;
   }
   // Ghép chuỗi tiếng nghe được với lời bài hát: đi tuần tự, cho phép bỏ sót vài chữ, coi tiếng thừa là nhiễu,
   // và NHẢY về đầu bất kỳ câu nào (điệp khúc hát lại, remix lặp câu, đoạn nhạc bắt đầu giữa bài).
-  function alignLyrics(asr, text, info) {
+  // nắn từng chữ vào đúng tiếng của nó: mỗi chữ (một tiếng) gắn với một điểm bật tiếng trong câu, theo thứ tự, gần mốc ước lượng nhất;
+  // chữ kết thúc ngay trước tiếng sau — không chữ nào kéo dài lấn sang tiếng khác
+  function retime(out, info) {
+    if (!out || !out.length) return out;
+    const O2 = (info && info.on2) || []; const C = []; for (let k = 0; k + 1 < O2.length; k += 2) C.push([O2[k], O2[k + 1]]);
+    if (!C.length && info && info.on) info.on.forEach((t) => C.push([t, 1.6]));
+    if (C.length < 3) { out.forEach((w) => { delete w._fill; delete w.fill; }); return out; }
+    out.sort((x, y) => x.start - y.start);
+    const groups = []; out.forEach((w) => { const g = groups[groups.length - 1]; if (g && g.ln === w.ln) g.ws.push(w); else groups.push({ ln: w.ln, ws: [w] }); });
+    const lo = (t) => { let a = 0, b = C.length; while (a < b) { const m = (a + b) >> 1; if (C[m][0] < t) a = m + 1; else b = m; } return a; };
+    // AI thường cho mốc trễ đều: ước lượng độ trễ chung (điểm bật gần nhất phía trước chữ AI nghe được) rồi bù vào mốc ước lượng
+    { const lags = []; out.forEach((w) => { if (w.fill) w._fill = 1; delete w.fill; }); out.forEach((w) => { if (w._fill) return; const j = lo(w.start + 0.02) - 1; if (j >= 0 && w.start - C[j][0] <= 0.4) lags.push(w.start - C[j][0]); });
+      lags.sort((x, y) => x - y); const lag = lags.length >= 4 ? lags[Math.floor(lags.length / 2)] : 0; if (lag > 0.02) out.forEach((w) => { if (!w._fill) w.start = +(w.start - lag).toFixed(3); }); }
+    const med = (() => { const v = C.map((c) => c[1]).sort((x, y) => x - y); return v[Math.floor(v.length / 2)] || 1; })();
+    const strN = (st) => Math.min(1.6, st / med);
+    groups.forEach((g, gi) => {
+      const ws = g.ws, n = ws.length; const prevEnd = gi ? groups[gi - 1].ws[groups[gi - 1].ws.length - 1].start + 0.08 : -1e9; const nextStart = gi + 1 < groups.length ? groups[gi + 1].ws[0].start : 1e9;
+      const a0 = Math.max(prevEnd, ws[0].start - 0.45), b0 = Math.min(nextStart - 0.05, ws[n - 1].end + 0.35);
+      const cand = C.slice(lo(a0), lo(b0)).filter((c) => strN(c[1]) >= 0.35); const m = cand.length; if (!m) return;
+      // DP: chữ i dùng điểm j (tăng dần, cách nhau ≥ 0,07 s) hoặc giữ mốc cũ (phạt); điểm: độ mạnh − khoảng lệch so với mốc ước lượng
+      const lam = ws.map((w) => (w._fill ? 1.1 : 2.6)), keepPen = 0.9;
+      const NEG = -1e9; let dp = new Float64Array(m + 1).fill(NEG); dp[0] = 0; const back = [];
+      // trạng thái: chỉ số điểm cuối đã dùng (0 = chưa dùng, j+1 = điểm j)
+      for (let i = 0; i < n; i++) {
+        const nd = new Float64Array(m + 1).fill(NEG), bk = new Int32Array(m + 1).fill(-1), how = new Int8Array(m + 1); const pr = ws[i].start;
+        for (let s0 = 0; s0 <= m; s0++) { if (dp[s0] <= NEG / 2) continue;
+          if (dp[s0] - keepPen > nd[s0]) { nd[s0] = dp[s0] - keepPen; bk[s0] = s0; how[s0] = 0; } // giữ mốc cũ
+          const tPrev = s0 ? cand[s0 - 1][0] : -1e9;
+          let skip = 0; // bỏ qua điểm bật mạnh (giữa hai chữ, hoặc ngay trước chữ đầu câu) là dấu hiệu gắn lệch một tiếng → phạt
+          for (let j = s0; j < m; j++) { const [t, st] = cand[j]; if (j > s0) skip += strN(cand[j - 1][1]) * (s0 > 0 ? 0.9 : 0.6); if (t < tPrev + 0.07) continue; const dev = Math.abs(t - pr); if (dev > (ws[i]._fill ? 1.2 : 0.6)) { if (t > pr) break; continue; }
+            const v = dp[s0] + 0.6 + strN(st) - lam[i] * dev - skip; if (v > nd[j + 1]) { nd[j + 1] = v; bk[j + 1] = s0; how[j + 1] = 1; } }
+        }
+        back.push([bk, how]); dp = nd;
+      }
+      const tail = (s0) => { let p = 0; for (let j = s0; j < m; j++) if (cand[j][0] < ws[n - 1].start + 0.25) p += strN(cand[j][1]) * 0.6; return p; }; // điểm bật mạnh còn thừa ở cuối câu chưa gắn chữ nào
+      let sBest = 0, vBest = dp[0] - tail(0); for (let s0 = 1; s0 <= m; s0++) { const v = dp[s0] - tail(s0); if (v > vBest) { vBest = v; sBest = s0; } }
+      const pick = new Array(n).fill(null); let s0 = sBest;
+      for (let i = n - 1; i >= 0; i--) { const [bk, how] = back[i]; if (how[s0] === 1) pick[i] = cand[s0 - 1][0]; s0 = bk[s0]; if (s0 < 0) s0 = 0; }
+      // chữ không có điểm bật riêng: đặt giữa hai chữ đã gắn, theo độ dài chữ
+      for (let i = 0; i < n; i++) if (pick[i] != null) ws[i].start = pick[i];
+      for (let i = 0; i < n; i++) { if (pick[i] != null) continue; let p = i - 1; while (p >= 0 && pick[p] == null) p--; let q = i + 1; while (q < n && pick[q] == null) q++;
+        if (p >= 0 && q < n) { const tA = ws[p].start, tB = ws[q].start; const k0 = q - p; ws[i].start = +(tA + (tB - tA) * (i - p) / k0).toFixed(3); } else if (p >= 0 && ws[i].start <= ws[p].start + 0.07) ws[i].start = +(ws[p].start + 0.12).toFixed(3); }
+      for (let i = 0; i < n; i++) { if (i && ws[i].start < ws[i - 1].start + 0.06) ws[i].start = +(ws[i - 1].start + 0.06).toFixed(3); if (i + 1 < n) ws[i].end = +Math.max(ws[i].start + 0.05, ws[i + 1].start - 0.02).toFixed(3); else ws[i].end = +Math.max(ws[i].start + 0.12, Math.min(ws[i].end, ws[i].start + 2.5, nextStart - 0.06)).toFixed(3); }
+    });
+    out.forEach((w) => delete w._fill); return out;
+  }
+  function alignLyrics(asr, text, info) { const r = alignLyrics0(asr, text, info); if (!r || !r.length) return r; const o = retime(r, info); holdTails(o, info && info.vad); for (let k = 1; k < o.length; k++) if (o[k].start < o[k - 1].end) o[k - 1].end = +Math.max(o[k - 1].start + 0.05, o[k].start - 0.02).toFixed(3); return o; }
+  function alignLyrics0(asr, text, info) {
     const { lines, toks } = lyricTokens(text); const M = toks.length; if (!M) return null;
+    // chữ quá phổ biến trong bài (em, anh, là, có…) khớp được ở bất kỳ câu nào → bằng chứng yếu; chữ hiếm mới quyết định đang hát câu nào
+    { const seen = new Set(), df = {}; let nd = 0; lines.forEach((l) => { const tx = toks.slice(l.start, l.end + 1).map((t) => t.f).join(' '); if (seen.has(tx)) return; seen.add(tx); nd++; new Set(toks.slice(l.start, l.end + 1).map((t) => t.f)).forEach((f) => { df[f] = (df[f] || 0) + 1; }); });
+      if (nd >= 4) toks.forEach((t) => { const r = (df[t.f] || 1) / nd; t.rw = r >= 0.4 ? 0.55 : r >= 0.25 ? 0.75 : 1; }); }
     const VAD0 = (info && info.vad) || [], ONS = (info && info.on) || [];
     // tiếng ngân / hò / luyến không lời (a, ơ, hò, la, oh, yeah…) không phải lời bài hát: bỏ khỏi chuỗi nghe được (trừ khi lời có đúng chữ đó)
     const LX = new Set(toks.map((t) => t.x));
@@ -7267,7 +7368,8 @@ onmessage = async (e) => { const m = e.data;
       const real = asr.some((w) => w.end > x && w.start < y), hum = HUM.some(([p, q]) => q > x && p < y); if (hum && !real) return [];
       let parts = [[x, y]]; for (const [p, q] of HUM) parts = parts.flatMap(([u, v]) => (q <= u || p >= v ? [[u, v]] : [[u, p], [q, v]]).filter((r) => r[1] - r[0] >= 0.3)); return parts;
     }) : VAD0;
-    if (!N) return lrcOnly(lines, toks) || (VAD.length ? snapOn(placeSeq(lines.map((_, k) => k), VAD, lines, toks, 0.45, 'p', false), ONS) : null);
+    // AI không nghe ra chữ nào: chỉ rải lời từ đầu khi đoạn nhạc là đầu bài; đoạn giữa bài thì không đoán bừa (sẽ báo không khớp được)
+    if (!N) return lrcOnly(lines, toks) || (VAD.length && !(info && info.a > 8) ? snapOn(placeSeq(lines.map((_, k) => k), VAD, lines, toks, 0.45, 'p', false), ONS) : null);
     const A = asr.map((w) => ({ start: w.start, end: w.end, f: fold(w.text), x: xform(w.text) }));
     const RG = (() => { const R = VAD.concat(A.map((w) => [w.start - 0.05, w.end + 0.15])).sort((x, y) => x[0] - y[0]); const RR = []; for (const r of R) { const l = RR[RR.length - 1]; if (l && r[0] - l[1] < 0.45) l[1] = Math.max(l[1], r[1]); else RR.push(r.slice()); } return RR.filter((r) => r[1] - r[0] >= 0.3); })();
     const CN = 0.8, CS = 0.45, CJ = 2.0, CJ2 = 3.4, KMAX = 6, INF = 1e9;
@@ -7296,16 +7398,24 @@ onmessage = async (e) => { const m = e.data;
     for (let i = N - 1; i >= 0; i--) { const t = TY[i][s]; const p = PI[i][s]; if (t > 0) path.push({ i, j: s - 1, jump: t === 2 }); s = p < 0 ? 0 : p; }
     path.reverse();
     // câu bắt đầu đáng tin nhất: câu có nhiều chữ khớp tốt nhất trong phần đầu đoạn nhạc
-    const startLine = () => { const sc = new Map(); path.slice(0, Math.max(6, Math.ceil(path.length / 3))).forEach((m) => { const v = wsim(A[m.i], toks[m.j]); if (v >= 0.6) sc.set(toks[m.j].li, (sc.get(toks[m.j].li) || 0) + v); }); let b = -1, bl = 0; for (const [li, v] of sc) if (v > b) { b = v; bl = li; } if (b < 0) return 0; const first = path.find((m) => toks[m.j].li === bl); const lead = first ? Math.round(Math.max(0, A[first.i].start - (info && info.a != null ? info.a : A[0].start)) / 2.5) : 0; return Math.max(0, bl - lead); };
+    const swStart = () => { // dò đoạn lời khớp tốt nhất với chuỗi nghe được (căn cục bộ), lấy câu đầu của đoạn đó
+      const n = Math.min(N, 80); let best = 0, bj = -1; let prv = new Float64Array(M + 1), prvS = new Int32Array(M + 1).fill(-1);
+      for (let i = 0; i < n; i++) { const cur = new Float64Array(M + 1), curS = new Int32Array(M + 1).fill(-1);
+        for (let j = 1; j <= M; j++) { const v = wsim(A[i], toks[j - 1]); const d = prv[j - 1] + (v >= 0.5 ? 2 * v : -0.7); const u = prv[j] - 0.45, l = cur[j - 1] - 0.35; let x = 0, sj = -1;
+          if (d > x) { x = d; sj = prvS[j - 1] >= 0 ? prvS[j - 1] : j - 1; } if (u > x) { x = u; sj = prvS[j]; } if (l > x) { x = l; sj = curS[j - 1]; }
+          cur[j] = x; curS[j] = x > 0 ? sj : -1; if (x > best) { best = x; bj = curS[j]; } }
+        prv = cur; prvS = curS; }
+      return best >= 3 && bj >= 0 ? toks[bj].li : null; };
+    const startLine = () => { const sc = new Map(); path.slice(0, Math.max(6, Math.ceil(path.length / 3))).forEach((m) => { const v = wsim(A[m.i], toks[m.j]); if (v >= 0.6) sc.set(toks[m.j].li, (sc.get(toks[m.j].li) || 0) + v); }); let b = -1, bl = 0; for (const [li, v] of sc) if (v > b) { b = v; bl = li; }  if (b < 0) return 0; const first = path.find((m) => toks[m.j].li === bl); const lead = first ? Math.round(Math.max(0, A[first.i].start - (info && info.a != null ? info.a : A[0].start)) / 2.5) : 0; return Math.max(0, bl - lead); };
     // AI nghe quá khác lời (nhạc to, giọng méo): vẫn dùng lời đã dán, rải lần lượt theo các tiếng hát nghe được
     const spread = () => { if (RG.length) { const st0 = startLine(); const lis = []; for (let k = st0; k < lines.length; k++) lis.push(k); return snapOn(placeSeq(lis, RG, lines, toks, 0.45, 'p', false), ONS); }
       const out0 = []; const n = Math.min(M, N); for (let k = 0; k < n; k++) out0.push({ start: A[k].start, end: A[k].end, text: toks[k].text, ln: toks[k].li + '#0' });
       if (M > N && N) { let t = A[N - 1].end; for (let k = N; k < M && k < N + 40; k++) { out0.push({ start: +t.toFixed(3), end: +(t + 0.3).toFixed(3), text: toks[k].text, ln: toks[k].li + '#0' }); t += 0.32; } }
       return out0; };
     if (path.length < Math.max(2, Math.min(N, M) * 0.12)) return spread();
-    const strong = path.filter((m) => wsim(A[m.i], toks[m.j]) >= 0.8).length; if (strong < Math.max(2, path.length * 0.3)) return spread(); // khớp toàn chữ na ná: không tin được
+    const strong = path.filter((m) => wsim(A[m.i], toks[m.j]) >= 0.8 * (toks[m.j].rw || 1)).length; if (strong < Math.max(2, path.length * 0.3)) return spread(); // khớp toàn chữ na ná: không tin được
     // bỏ các chữ khớp lẻ loi yếu (vd. tiếng "la", "à" lúc ngân bị khớp nhầm vào một chữ của câu khác) — chỉ giữ chữ khớp rõ hoặc đi liền với chữ khớp rõ
-    { const sm = path.map((m) => wsim(A[m.i], toks[m.j])); const keepM = path.filter((m, k) => sm[k] >= 0.7 || (sm[k] >= 0.35 && ((k > 0 && path[k - 1].j === m.j - 1 && sm[k - 1] >= 0.7) || (k < path.length - 1 && path[k + 1].j === m.j + 1 && sm[k + 1] >= 0.7)))); if (keepM.length >= 2) path.splice(0, path.length, ...keepM); }
+    { const sm = path.map((m) => wsim(A[m.i], toks[m.j]) / (toks[m.j].rw || 1)); const keepM = path.filter((m, k) => sm[k] >= 0.7 || (sm[k] >= 0.35 && ((k > 0 && path[k - 1].j === m.j - 1 && sm[k - 1] >= 0.7) || (k < path.length - 1 && path[k + 1].j === m.j + 1 && sm[k + 1] >= 0.7)))); if (keepM.length >= 2) path.splice(0, path.length, ...keepM); }
     // dựng chữ phụ đề: chữ nghe được lấy đúng mốc; chữ bị nuốt/không nghe ra thì chia đều vào khoảng trống
     const out = []; let pass = 0, last = null;
     const put = (j, a, b) => out.push({ start: +a.toFixed(3), end: +Math.max(a + 0.06, b).toFixed(3), text: toks[j].text, ln: toks[j].li + '#' + pass });
@@ -7376,7 +7486,7 @@ onmessage = async (e) => { const m = e.data;
       if (!onlyFill || w.fill) { let best = null, bd = 0.2; let lo = 0, hi = ONS.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ONS[m] < w.start - 0.2) lo = m + 1; else hi = m; } for (let k = lo; k < ONS.length && ONS[k] <= w.start + 0.2; k++) { const d = Math.abs(ONS[k] - w.start); if (d < bd && ONS[k] > prev + 0.05) { bd = d; best = ONS[k]; } } if (best != null) { const len = w.end - w.start; w.start = best; w.end = +(best + Math.max(0.06, len)).toFixed(3); } }
       prev = w.start;
     }
-    ws.forEach((w) => delete w.fill); return ws;
+    ws.forEach((w) => { if (w.fill) w._fill = 1; delete w.fill; }); return ws;
   }
   // lấp các đoạn có giọng hát mà AI bỏ sót: câu còn thiếu giữa hai câu đã khớp; điệp khúc hát lại thì lấy các câu ngay trước câu khớp kế tiếp
   function gapFill(out, lines, toks, VAD, info) {
@@ -7432,13 +7542,13 @@ onmessage = async (e) => { const m = e.data;
   }
   function applyWords(words, keepRange) {
     const keep = st.subs || {}; const old = keepRange ? (keep.words || []).filter((w) => w.end < keepRange.a || w.start > keepRange.b) : [];
-    st.subs = Object.assign({ on: true, mode: 'karaoke', pos: 'bottom', size: 1, color: '#FFD84D', shift: 0 }, keep, { on: true, words: old.concat(words).sort((x, y) => x.start - y.start), v: (keep.v || 0) + 1 });
+    st.subs = Object.assign({ on: true, mode: 'karaoke', pos: 'bottom', size: 1, color: '#FFD84D', shift: 0 }, subPref(), keep, { on: true, words: old.concat(words).sort((x, y) => x.start - y.start), v: (keep.v || 0) + 1 });
     saveSoon(); refresh();
   }
   // căn lại bằng tiếng đã nghe trước đó (không phải nghe lại bài)
   function realign(silent, txt0) {
     const S = st.subs; const txt = txt0 != null ? txt0 : st.subLyrics || ''; if (!txt.trim()) return false;
-    const R = curRange(); const asr = S && S.asr && S.asr.name === st.musicName && R && S.asr.a <= R.a + 1.5 && S.asr.b >= R.b - 1.5 ? S.asr : null;
+    const R = curRange(); const asr = S && S.asr && S.asr.on2 && S.asr.on2.length && S.asr.name === st.musicName && R && S.asr.a <= R.a + 1.5 && S.asr.b >= R.b - 1.5 ? S.asr : null;
     if (!asr) return false;
     // lời đã dán khác ngôn ngữ lúc AI nghe (vd. nghe theo tiếng Việt nhưng lời tiếng Anh) → phải nghe lại
     const tl = langOfText(txt); if (tl && (asr.lang || 'vi') !== tl && (!st.subLang || st.subLang === 'auto')) return false;
@@ -7497,13 +7607,40 @@ onmessage = async (e) => { const m = e.data;
     modal(box);
   }
   // timeline: vạch vàng mảnh dưới làn chữ cho từng câu
+  // làn phụ đề trên timeline: mỗi tiếng một ô riêng (bấm để chọn, kéo mép để chỉnh độ dài, kéo giữa để dời, bấm đúp để sửa chữ)
+  const tlMap = (t) => { const p = st.plan; if (!p || !p.audioSegs) return t; const v = AUD.toVideo(t); return v == null ? null : p.music.start + v; };
+  const selIdx = () => { const q = st.sel; if (!q || q.type !== 'subs' || q.wi == null) return []; return q.wis && q.wis.length ? q.wis : [q.wi]; };
+  function delSel() { const S = st.subs; const ix = new Set(selIdx()); if (!S || !ix.size) return; S.words = S.words.filter((_, k) => !ix.has(k)); touch(); st.sel = null; saveSoon(); refresh(); try { renderEdbar(); syncMobAct(); } catch (_) {} toast(ix.size > 1 ? `Đã xóa ${ix.size} chữ phụ đề` : 'Đã xóa chữ phụ đề'); }
+  function groupDrag(ix, o, dt) { const S = st.subs; if (!ix.length) return; const a = Math.min(...ix), b = Math.max(...ix); const pv = S.words[a - 1], nx = S.words[b + 1];
+    const lo = (pv ? pv.end + 0.01 : 0) - o[0].start, hi = (nx ? nx.start - 0.01 : 1e9) - o[o.length - 1].end; const d = Math.max(lo, Math.min(hi, dt));
+    ix.forEach((k, n) => { S.words[k].start = +(o[n].start + d).toFixed(3); S.words[k].end = +(o[n].end + d).toFixed(3); }); touch(); }
+  function wordsIn(X, x1, x2) { const S = st.subs; const sh = S.shift || 0; const out = []; S.words.forEach((w, k) => { const xa = tlMap(w.start + sh), xb = tlMap(w.end + sh); if (xa == null || xb == null) return; if (X(xb) >= x1 && X(xa) <= x2) out.push(k); }); return out; }
   function tl(g, X, y, h, rr) {
-    const S = st.subs; if (!S || S.on === false) return;
-    g.fillStyle = 'rgba(255,216,77,.7)';
-    const p = st.plan; const map = (t) => { if (!p || !p.audioSegs) return t; const v = AUD.toVideo(t); return v == null ? null : p.music.start + v; };
-    for (const ln of lines()) { const xa = map(ln.start), xb = map(ln.end); if (xa == null || xb == null) continue; const x = X(xa), w = Math.max(3, X(xb) - x); rr(g, x, y + 1, w, Math.max(3, h - 2), 3); g.fill(); }
+    const S = st.subs; if (!S || S.on === false || !S.words) return; const sh = S.shift || 0; const SEL = new Set(selIdx()); const selW = SEL.size === 1 ? [...SEL][0] : -1;
+    const selLn = selW >= 0 && S.words[selW] ? S.words[selW].ln : null;
+    g.save(); g.font = `600 ${Math.max(9, Math.min(11, h - 6))}px system-ui`; g.textBaseline = 'middle';
+    S.words.forEach((w, k) => { const xa = tlMap(w.start + sh), xb = tlMap(w.end + sh); if (xa == null || xb == null) return; const x = X(xa), x2 = X(xb); if (x2 < -5 || x > 5000) return; const ww = Math.max(2, x2 - x - 1);
+      const on = SEL.has(k), inLn = selLn != null && w.ln === selLn;
+      g.fillStyle = on ? '#fff3b0' : inLn ? 'rgba(255,216,77,.95)' : 'rgba(255,216,77,.62)'; rr(g, x, y + 1, ww, Math.max(3, h - 2), 3); g.fill();
+      if (on && k === selW) { g.fillStyle = '#1a1a1d'; g.fillRect(x + 1, y + 3, 2, h - 6); g.fillRect(x + ww - 3, y + 3, 2, h - 6); }
+      if (h >= 14 && ww > 16) { g.save(); g.beginPath(); g.rect(x + 3, y, ww - 6, h); g.clip(); g.fillStyle = '#1a1a1d'; g.fillText(w.text, x + 4, y + h / 2 + 0.5); g.restore(); } });
+    g.restore();
   }
-  return { transcribe, cancel, draw, panel, stylePanel, lines, tl, MODELS, clean, autoRun, autoOn, capture, hit, editAt, setLineText, alignLyrics, lyricTokens, fromSrt, toSrt };
+  function tlHit(X, x, touch) { const S = st.subs; if (!S || S.on === false || !S.words) return null; const sh = S.shift || 0; const tol = touch ? 10 : 5; let best = null;
+    S.words.forEach((w, k) => { const xa = tlMap(w.start + sh), xb = tlMap(w.end + sh); if (xa == null || xb == null) return; const a = X(xa), b = X(xb); if (x < a - tol || x > b + tol) return;
+      const sel = selIdx().length === 1 && st.sel.wi === k; const mode = sel && Math.abs(x - a) <= tol ? 'L' : sel && Math.abs(x - b) <= tol ? 'R' : 'M'; const dd = x < a ? a - x : x > b ? x - b : 0; if (!best || dd < best.dd) best = { wi: k, mode, dd }; });
+    return best; }
+  function wordDrag(wi, mode, o, dt) { const S = st.subs; const w = S.words[wi]; if (!w) return; const pv = S.words[wi - 1], nx = S.words[wi + 1]; const lo = pv ? pv.end + 0.01 : 0, hi = nx ? nx.start - 0.01 : 1e9;
+    if (mode === 'L') w.start = +Math.max(lo, Math.min(o.end - 0.05, o.start + dt)).toFixed(3);
+    else if (mode === 'R') w.end = +Math.max(o.start + 0.05, Math.min(hi, o.end + dt)).toFixed(3);
+    else { const len = o.end - o.start; const ns = Math.max(lo, Math.min(hi - len, o.start + dt)); w.start = +ns.toFixed(3); w.end = +(ns + len).toFixed(3); }
+    touch(); }
+  function editLine(wi) { const Ln = lines().find((l) => l.idx.includes(wi)); if (!Ln) return; const inp = el('input', { type: 'text', value: Ln.words.map((q) => q.text).join(' '), spellcheck: false, style: 'width:100%;font-size:16px' });
+    const ok = () => { setLineText(Ln, inp.value); modal(null); saveSoon(); refresh(); };
+    inp.onkeydown = (e) => { if (e.key === 'Enter') ok(); if (e.key === 'Escape') modal(null); };
+    modal(el('div', { class: 'box' }, el('h3', {}, 'Sửa câu phụ đề', el('span', { onclick: () => modal(null) }, '✕')), el('div', { class: 'meta' }, 'Đủ số chữ thì giữ nguyên nhịp từng tiếng · để trống là xóa câu.'), inp, el('div', { class: 'row', style: 'margin-top:12px' }, el('button', { class: 'btn primary', onclick: ok }, 'Lưu'))));
+    setTimeout(() => { inp.focus(); inp.select(); }, 50); }
+  return { transcribe, cancel, draw, panel, stylePanel, lines, tl, tlHit, wordDrag, editLine, selIdx, delSel, groupDrag, wordsIn, MODELS, clean, autoRun, autoOn, capture, hit, editAt, setLineText, alignLyrics, lyricTokens, fromSrt, toSrt };
 })();
 window.HVSubs = HVSubs;
 
@@ -7688,7 +7825,7 @@ function renderEdbar() {
   syncMobAct();
   const b = $('#edbar'); b.innerHTML = ''; if (!st.plan) return;
   const btn = (icn, t, fn, dis) => el('button', { title: t, disabled: !!dis, onclick: fn }, icEl(icn, 18), el('span', { class: 'lbl2' }, t));
-  b.append(btn('scissors', 'Tách', () => (st.sel && st.sel.type === 'music' ? AUD.split() : splitAtPlayhead())), btn('trash', 'Xóa', () => (st.sel && st.sel.type === 'music' ? AUD.del() : st.sel && st.sel.type === 'title' ? delTitle(st.sel.id) : deleteSlot(curSlot())), st.plan.slots.length < 2 && !(st.sel && (st.sel.type === 'music' || st.sel.type === 'title'))), el('span', { class: 'sep' }),
+  b.append(btn('scissors', 'Tách', () => (st.sel && st.sel.type === 'music' ? AUD.split() : splitAtPlayhead())), btn('trash', 'Xóa', () => (st.sel && st.sel.type === 'subs' ? HVSubs.delSel() : st.sel && st.sel.type === 'music' ? AUD.del() : st.sel && st.sel.type === 'title' ? delTitle(st.sel.id) : deleteSlot(curSlot())), st.plan.slots.length < 2 && !(st.sel && (st.sel.type === 'music' || st.sel.type === 'title' || st.sel.type === 'subs'))), el('span', { class: 'sep' }),
     ...((() => { const sl = st.plan.slots[curSlot()]; return (st.sel && st.sel.type === 'music') || (sl && !sl.clip.isImage) ? [btn('speed', 'Tốc độ', () => (st.sel && st.sel.type === 'music' ? (st.audKind = 'speed', renderInspector()) : openSlotTab('speed')))] : []; })()), btn('palette', 'Điều chỉnh', () => openSlotTab('color')), btn('swap', 'Thay', () => openSlotTab('clip')), btn('volume', 'Âm lượng', () => openSlotTab('audio')));
 }
 function selectFromTL(x) {
