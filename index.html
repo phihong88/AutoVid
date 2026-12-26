@@ -236,7 +236,9 @@ textarea.tt { width: 100%; min-height: 60px; resize: vertical; }
   #lib.compact #tbMedia .drop * { font-size: 11px; } #lib.compact #tbMedia .drop b, #lib.compact #tbMedia .drop small, #lib.compact #tbMedia .drop .sub { display: none; }
   #lib.compact #tbMedia .an { display: none; }
   #lib.compact #mediaGrid .mi { width: auto; height: auto; aspect-ratio: auto; background: #0d0d0f; }
-  #lib.compact #mediaGrid .mi img { object-fit: contain; }
+  #lib.compact #mediaGrid .mi img { object-fit: cover; }
+  #lib.compact #tbMedia, #fxdock .fxstrip { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  #lib .sheet-grip, #fxdock .sheet-grip { width: 60%; padding: 10px 0; background: linear-gradient(#55555b, #55555b) center / 44px 5px no-repeat; }
   #lib.compact #mediaGrid .mi .b { display: none; }
   .seg.tpseg { display: none; } .tpbox, .tpbox > .grp { border-top: 0; padding-top: 2px; }
   .sheet, #fxdock { position: fixed; } #fxdock .sheet-x { top: 2px; width: 26px; height: 26px; font-size: 13px; } #fxdock #fxdockBody { padding-top: 12px; } .sheet-x { display: flex; position: absolute; top: 6px; right: 8px; z-index: 5; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line2); background: var(--panel2, #1d1d21); color: var(--text); font-size: 15px; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
@@ -342,6 +344,10 @@ body.manual #dirbar .acts { margin-left: auto; }
 
 /* chuyển cảnh trên điện thoại: lưới 4 cột + thanh thời lượng dưới cùng (kiểu CapCut) */
 #fxdock.tall { height: 292px; }
+/* lưới hiệu ứng / chuyển cảnh / filter: ảnh nhỏ, cuộn dọc */
+#fxdock .fxstrip { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; overflow-x: hidden; overflow-y: auto; scroll-snap-type: none; }
+#fxdock .fxstrip .fxt { flex: none; width: auto; }
+#fxdock .fxstrip .fxt .cv { aspect-ratio: 1; } #fxdock .fxstrip .fxt canvas { object-fit: cover; }
 .trgrid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 8px; align-content: start; padding: 2px 0 6px; scrollbar-width: none; }
 .trgrid::-webkit-scrollbar { display: none; }
 .trgrid .fxt .cv { aspect-ratio: 3/4; } .trgrid .fxt canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .trgrid .fxt .lb2 { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3962,7 +3968,7 @@ const AN = (() => {
     return { shots, dur, w, h };
   }
 
-  return { analyzeMusic, analyzeBuffer, decodeMusic, analyzeClip, loadClip, loadFace, detectFaces, faceSummary, applyFace, clipState, ctx };
+  return { decodeAny, analyzeMusic, analyzeBuffer, decodeMusic, analyzeClip, loadClip, loadFace, detectFaces, faceSummary, applyFace, clipState, ctx };
 })();
 
 // ===== engine.js =====
@@ -5573,37 +5579,108 @@ const EXP = (() => {
     }
     return null;
   }
+  // Safari đôi khi trả description là cả khối ES_Descriptor (bắt đầu 0x03) thay vì AudioSpecificConfig → tách lấy phần đúng
+  function fixAacMeta(m) {
+    const d = m && m.decoderConfig && m.decoderConfig.description; if (!d) return m;
+    const u = ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength) : new Uint8Array(d); if (u[0] !== 3) return m;
+    let q = 0; const len = () => { let v = 0, k = 0, b; do { b = u[q++]; v = (v << 7) | (b & 0x7f); } while (b & 0x80 && ++k < 4); return v; };
+    while (q < u.length) { const tag = u[q++]; const l = len();
+      if (tag === 3) { q += 2; const fl = u[q++]; if (fl & 0x80) q += 2; if (fl & 0x40) q += 1 + u[q]; if (fl & 0x20) q += 2; continue; }
+      if (tag === 4) { q += 13; continue; }
+      if (tag === 5) return Object.assign({}, m, { decoderConfig: Object.assign({}, m.decoderConfig, { description: u.slice(q, q + l) }) });
+      q += l; }
+    return m;
+  }
+  // tách các khối AAC từ file MP4 do MediaRecorder ghi ra
+  function demuxAac(buf) {
+    return new Promise((res, rej) => {
+      const mp = MP4Box.createFile(); const out = []; let info = null;
+      mp.onError = (e) => rej(new Error('Không tách được tiếng: ' + e));
+      mp.onReady = (i) => { const t = i.audioTracks && i.audioTracks[0]; if (!t || !/^mp4a/.test(t.codec)) return rej(new Error('Máy ghi ra định dạng tiếng không phải AAC')); info = t; mp.setExtractionOptions(t.id, null, { nbSamples: 100 }); mp.start(); };
+      mp.onSamples = (id, u, samples) => { for (const x of samples) out.push({ data: new Uint8Array(x.data), ts: Math.round(x.cts / x.timescale * 1e6), dur: Math.round(x.duration / x.timescale * 1e6) }); };
+      try {
+        buf.fileStart = 0; mp.appendBuffer(buf); mp.flush();
+        if (!info || !out.length) return rej(new Error('Bản ghi tiếng bị rỗng'));
+        let desc; try { desc = mp.getTrackById(info.id).mdia.minf.stbl.stsd.entries[0].esds.esd.descs[0].descs[0].data; } catch (_) {}
+        res({ samples: out, rate: info.audio.sample_rate, channels: info.audio.channel_count, desc: desc ? new Uint8Array(desc) : undefined });
+      } catch (e) { rej(e); }
+    });
+  }
+  // iPad/iPhone chưa có AudioEncoder (iOS cũ): phát bản trộn vào MediaRecorder để lấy AAC — chạy theo thời gian thực
+  async function recordAac(ab, D, onProgress) {
+    const type = window.MediaRecorder && ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t));
+    if (!type || !window.MP4Box) throw new Error('Máy này không ghi được âm thanh AAC. Hãy cập nhật iOS/iPadOS.');
+    const ac = AN.ctx(); if (ac.state !== 'running') await Promise.race([ac.resume(), sleep(1500)]);
+    if (ac.state !== 'running') throw new Error('Trình duyệt đang chặn âm thanh. Hãy chạm Xuất lại lần nữa.');
+    const dest = ac.createMediaStreamDestination(); const src = ac.createBufferSource(); src.buffer = ab; src.connect(dest);
+    const rec = new MediaRecorder(dest.stream, { mimeType: type, audioBitsPerSecond: 160000 }); const parts = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
+    const stopped = new Promise((res, rej) => { rec.onstop = res; rec.onerror = () => rej(new Error('Ghi âm thanh lỗi')); });
+    rec.start(); const t0 = ac.currentTime; src.start();
+    try {
+      const wall = Date.now();
+      while (ac.currentTime - t0 < D + 0.25) {
+        if (cancel) throw new Error('Đã hủy');
+        if (Date.now() - wall > (D + 30) * 1000) throw new Error('Ghi âm thanh bị ngắt. Giữ màn hình mở rồi xuất lại.');
+        onProgress && onProgress(0, `Ghi âm thanh… còn ${Math.max(0, Math.ceil(D - (ac.currentTime - t0)))} giây`);
+        await sleep(200);
+      }
+    } finally { try { src.stop(); } catch (_) {} if (rec.state !== 'inactive') rec.stop(); }
+    await stopped;
+    const r = await demuxAac(await new Blob(parts, { type }).arrayBuffer());
+    const meta = { decoderConfig: { codec: 'mp4a.40.2', sampleRate: r.rate, numberOfChannels: r.channels, description: r.desc } };
+    return { ac: { mux: 'aac', rate: r.rate, channels: r.channels }, raw: r.samples.filter((x) => x.ts < D * 1e6), meta };
+  }
   // Điện thoại: trộn + mã hóa âm thanh TRƯỚC, gom thành danh sách khối; lỗi thì xuất tiếp không tiếng nhưng báo rõ
   async function encodeAudioMobile(plan, D, origBuffers, onProgress, status) {
-    if (!window.AudioEncoder || !window.AudioData) { status.state = 'none'; status.why = 'Trình duyệt trên máy này chưa hỗ trợ mã hóa âm thanh (WebCodecs).'; return null; }
-    const ac = await pickAudioCodecMobile();
-    if (!ac) { status.state = 'none'; status.why = 'Máy này không có bộ mã hóa AAC hoặc Opus.'; return null; }
     try {
       onProgress && onProgress(0, 'Trộn âm thanh…');
-      const SR = ac.rate;
+      const ac = window.AudioEncoder && window.AudioData ? await pickAudioCodecMobile() : null;
+      const SR = ac ? ac.rate : 48000;
       const oac = new OfflineAudioContext(2, Math.ceil(D * SR), SR);
       PLAY.scheduleAudio(oac, oac.destination, 0, 0, { origBuffers });
       const ab = await oac.startRendering();
       // kiểm tra có tiếng thật không (tránh xuất file im lặng mà không biết)
       let peak = 0; { const c0 = ab.getChannelData(0); const stp = Math.max(1, Math.floor(c0.length / 20000)); for (let i = 0; i < c0.length; i += stp) { const v = Math.abs(c0[i]); if (v > peak) peak = v; } }
-      let aerr = null; const chunks = [];
-      const aenc = new AudioEncoder({ output: (c, m) => chunks.push([c, m]), error: (e) => { aerr = e; } });
-      aenc.configure(ac.cfg);
-      const L = ab.getChannelData(0), R = ab.getChannelData(1); const step = 1024;
-      for (let i = 0; i < ab.length; i += step) {
-        if (aerr) throw aerr;
-        const len = Math.min(step, ab.length - i); const data = new Float32Array(len * 2); data.set(L.subarray(i, i + len), 0); data.set(R.subarray(i, i + len), len);
-        const a = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: len, numberOfChannels: 2, timestamp: Math.round(i / SR * 1e6), data });
-        aenc.encode(a); a.close();
-        while (aenc.encodeQueueSize > 40) await sleep(2);
+      let result = null, encErr = null;
+      if (ac && ac.mux === 'aac') {
+        try {
+          let aerr = null; const chunks = [];
+          const aenc = new AudioEncoder({ output: (c, m) => chunks.push([c, fixAacMeta(m)]), error: (e) => { aerr = e; } });
+          aenc.configure(ac.cfg);
+          const L = ab.getChannelData(0), R = ab.getChannelData(1); const step = 1024;
+          for (let i = 0; i < ab.length; i += step) {
+            if (aerr) throw aerr;
+            const len = Math.min(step, ab.length - i); const data = new Float32Array(len * 2); data.set(L.subarray(i, i + len), 0); data.set(R.subarray(i, i + len), len);
+            const a = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: len, numberOfChannels: 2, timestamp: Math.round(i / SR * 1e6), data });
+            aenc.encode(a); a.close();
+            while (aenc.encodeQueueSize > 40) await sleep(2);
+          }
+          await aenc.flush(); aenc.close();
+          if (aerr) throw aerr;
+          if (!chunks.length) throw new Error('Bộ mã hóa không trả về dữ liệu âm thanh');
+          result = { ac, chunks };
+        } catch (e) { console.warn('AudioEncoder', e); encErr = e; }
       }
-      await aenc.flush(); aenc.close();
-      if (aerr) throw aerr;
-      if (!chunks.length) throw new Error('Bộ mã hóa không trả về dữ liệu âm thanh');
-      status.state = peak < 1e-4 ? 'silent' : 'ok'; status.codec = ac.mux; status.rate = SR;
-      if (status.state === 'silent') status.why = 'Âm thanh trộn ra im lặng (nhạc chưa nạp được hoặc âm lượng bằng 0).';
-      return { ac, chunks };
+      // không có AAC qua WebCodecs → ghi bằng MediaRecorder (Opus chỉ dùng khi cả hai cách AAC đều không được)
+      if (!result) {
+        try { result = await recordAac(ab, D, onProgress); }
+        catch (e) {
+          if (cancel || !ac || ac.mux !== 'opus') throw encErr || e;
+          const chunks = []; let aerr = null;
+          const aenc = new AudioEncoder({ output: (c, m) => chunks.push([c, m]), error: (x) => { aerr = x; } });
+          aenc.configure(ac.cfg);
+          const L = ab.getChannelData(0), R = ab.getChannelData(1);
+          for (let i = 0; i < ab.length; i += 960) { const len = Math.min(960, ab.length - i); const data = new Float32Array(len * 2); data.set(L.subarray(i, i + len), 0); data.set(R.subarray(i, i + len), len); const a = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: len, numberOfChannels: 2, timestamp: Math.round(i / SR * 1e6), data }); aenc.encode(a); a.close(); }
+          await aenc.flush(); aenc.close(); if (aerr) throw aerr;
+          result = { ac, chunks };
+        }
+      }
+      status.state = peak < 1e-4 ? 'silent' : 'ok'; status.codec = result.ac.mux; status.rate = result.ac.rate;
+      if (status.state === 'silent') status.why = 'Âm thanh trộn ra im lặng (chưa thêm nhạc, hoặc “Tiếng gốc” đang 0%).';
+      return result;
     } catch (e) {
+      if (cancel) throw new Error('Đã hủy');
       console.error('audio export', e); status.state = 'error'; status.why = 'Mã hóa âm thanh lỗi: ' + (e && e.message ? e.message : e); return null;
     }
   }
@@ -5614,16 +5691,17 @@ const EXP = (() => {
     cancel = false;
     const D = plan.music.end - plan.music.start; const n = Math.round(D * fps);
     const bitrate = Math.round(W * H * fps * ({ high: 0.16, std: 0.1, fast: 0.07 }[quality] || 0.1));
-    const mob = isMobile(); EXP.audio = { state: 'ok' };
+    const mob = isMobile() || isIOS(); EXP.audio = { state: 'ok' };
     const vc = await pickVideoCodec(W, H, fps, bitrate);
     const mobA = mob ? await encodeAudioMobile(plan, D, origBuffers, onProgress, EXP.audio) : null;
     const ac = mob ? null : await pickAudioCodec();
     const target = new Mp4Muxer.ArrayBufferTarget();
-    const muxer = new Mp4Muxer.Muxer({ target, video: { codec: vc.mux, width: W, height: H, frameRate: fps }, audio: mobA ? { codec: mobA.ac.mux, numberOfChannels: 2, sampleRate: mobA.ac.rate } : ac ? { codec: ac.mux, numberOfChannels: 2, sampleRate: 48000 } : undefined, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
+    const muxer = new Mp4Muxer.Muxer({ target, video: { codec: vc.mux, width: W, height: H, frameRate: fps }, audio: mobA ? { codec: mobA.ac.mux, numberOfChannels: mobA.ac.channels || 2, sampleRate: mobA.ac.rate } : ac ? { codec: ac.mux, numberOfChannels: 2, sampleRate: 48000 } : undefined, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
     let err = null;
     const venc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { err = e; } });
     venc.configure(vc.cfg);
-    if (mobA) for (const [c, m] of mobA.chunks) muxer.addAudioChunk(c, m);
+    if (mobA && mobA.chunks) for (const [c, m] of mobA.chunks) muxer.addAudioChunk(c, m);
+    if (mobA && mobA.raw) mobA.raw.forEach((x, i) => muxer.addAudioChunkRaw(x.data, 'key', x.ts, x.dur, i ? undefined : mobA.meta));
     // âm thanh: trộn bằng OfflineAudioContext rồi mã hóa
     if (ac) {
       onProgress && onProgress(0, 'Trộn âm thanh…');
@@ -6121,7 +6199,7 @@ const FX = (() => {
     const tt = $('#tbTrans'); if (tt && !tt.classList.contains('hide') && tt.offsetParent) keep(tt, () => { tt.innerHTML = ''; transGallery(tt); });
     const tf = $('#tbFilter'); if (tf && !tf.classList.contains('hide') && tf.offsetParent) keep(tf, () => { tf.innerHTML = ''; filterGallery(tf); });
     if (wantReveal) { wantReveal = false; requestAnimationFrame(() => { [tb, tt, tf, $('#fxdockBody')].forEach((c) => { if (c && c.offsetParent) scrollToSel(c); }); }); }
-    const dk = $('#fxdockBody'); if (dk && !$('#fxdock').classList.contains('hide')) keep(dk, () => { dk.innerHTML = ''; if (st.dockMode === 'trans') transGallery(dk, true); else if (st.dockMode === 'filter') filterStrip(dk); else strip(dk); });
+    const dk = $('#fxdockBody'); if (dk && !$('#fxdock').classList.contains('hide')) keep(dk, () => { dk.innerHTML = ''; if (st.dockMode === 'trans') transGallery(dk, true); else if (st.dockMode === 'filter') filterStrip(dk); else strip(dk); applySheetH($('#fxdock')); });
     if (st.sel && ((st.sel.type === 'slot' && st.inspTab === 'fx') || st.sel.type === 'trans')) renderInspector();
   }
   function srcChanged() { R.srcKey = ''; R.pairKey = null; }
@@ -6373,20 +6451,18 @@ function bind() {
   $$('.sheet-grip').forEach((g) => (g.onclick = () => { if (g._dragged) { g._dragged = false; return; } mobile(null); }));
   // kéo đầu bảng lên / xuống để mở rộng / thu nhỏ (như HV Album+), nhớ chiều cao mỗi bảng; kéo xuống sát đáy là đóng
   $$('.sheet-grip').forEach((g) => {
-    const box = g.parentNode; const id = box.id; const isDock = id === 'fxdock';
-    const lim = () => { const vh = window.innerHeight; return isDock ? [0.24 * vh, 0.62 * vh] : [0.26 * vh, 0.9 * vh]; };
+    const box = g.parentNode; const isDock = box.id === 'fxdock';
     let d = null;
     g.addEventListener('pointerdown', (e) => { d = { y: e.clientY, h: box.getBoundingClientRect().height, moved: false }; try { g.setPointerCapture(e.pointerId); } catch (_) {} box.classList.add('dragging'); });
-    g.addEventListener('pointermove', (e) => { if (!d) return; const dy = e.clientY - d.y; if (Math.abs(dy) > 5) d.moved = true; if (!d.moved) return; const [lo, hi] = lim(); const h = Math.max(lo * 0.6, Math.min(hi, d.h - dy)); box.style.height = h + 'px'; if (isDock) document.body.style.setProperty('--dockH', h + 'px'); });
-    const end = () => { if (!d) return; box.classList.remove('dragging'); if (d.moved) { g._dragged = true; const vh = window.innerHeight; const h = box.getBoundingClientRect().height; const [lo] = lim();
-        if (h < lo * 0.85) { box.style.height = ''; document.body.style.removeProperty('--dockH'); mobile(null); }
-        else { const snaps = isDock ? [0.3, 0.42, 0.56] : [0.38, 0.6, 0.88]; const f = snaps.reduce((a, b) => (Math.abs(b * vh - h) < Math.abs(a * vh - h) ? b : a)); box.style.height = f * vh + 'px'; if (isDock) document.body.style.setProperty('--dockH', f * vh + 'px'); try { localStorage.setItem('hv.sh.' + id, f); } catch (_) {} } }
+    g.addEventListener('pointermove', (e) => { if (!d) return; const dy = e.clientY - d.y; if (Math.abs(dy) > 5) d.moved = true; if (!d.moved) return; box.style.height = Math.max(90, Math.min(0.88 * window.innerHeight, d.h - dy)) + 'px'; });
+    const end = () => { if (!d) return; box.classList.remove('dragging'); if (d.moved) { g._dragged = true; const vh = window.innerHeight; const h = box.getBoundingClientRect().height; const def = sheetDef(box);
+        if (h < def * 0.7) { sheetSaved.delete(sheetKey(box)); applySheetH(box); mobile(null); }
+        else { const snaps = [def, 0.6 * vh, 0.88 * vh].filter((x) => x >= def); const t = snaps.reduce((a, b) => (Math.abs(b - h) < Math.abs(a - h) ? b : a)); if (t === def) sheetSaved.delete(sheetKey(box)); else sheetSaved.set(sheetKey(box), t / vh); applySheetH(box); } }
       d = null; requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); };
     g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
-    try { const f = +localStorage.getItem('hv.sh.' + id); if (f > 0.2 && f < 0.95) { box.style.height = f * window.innerHeight + 'px'; if (isDock) document.body.style.setProperty('--dockH', f * window.innerHeight + 'px'); } } catch (_) {}
   });
-  // bảng Ảnh/Video thu gọn: chuyển sang một hàng ảnh nhỏ vừa khít, vẫn thấy trọn từng ảnh
-  if (window.ResizeObserver) { const lib = $('#lib'); new ResizeObserver(() => { if (!isMobile()) { lib.classList.remove('compact'); return; } const h = lib.getBoundingClientRect().height; const c = h < window.innerHeight * 0.47; lib.classList.toggle('compact', c); if (c) { const tb = $('#tbMedia'); const cs = tb && getComputedStyle(tb); const cw = tb ? tb.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) : lib.clientWidth - 24; const th = Math.max(60, (h - 50 - 6) / 2); const cols = Math.max(4, Math.round((cw + 6) / (th * 0.75 + 6))); const tw = (cw - 6 * (cols - 1)) / cols - 0.5; lib.style.setProperty('--tileH', Math.floor(th) + 'px'); lib.style.setProperty('--tileW', tw.toFixed(2) + 'px'); } }).observe(lib); }
+  // bảng Ảnh/Video trên điện thoại/iPad: lưới ảnh nhỏ, mặc định đúng 2 hàng, vuốt lên xuống để xem, kéo mép trên để mở rộng
+  if (window.ResizeObserver) { const lib = $('#lib'); const tb = $('#tbMedia'); let lw = 0; const fit = () => { if (!isMobile()) { lib.classList.remove('compact'); lib.style.height = ''; return; } lib.classList.add('compact'); const w = lib.clientWidth - 20; if (w <= 0) return; const cols = w < 500 ? 4 : 6; const t = Math.floor((w - 6 * (cols - 1)) / cols - 0.5); if (w === lw) return; lw = w; lib.style.setProperty('--tileH', t + 'px'); lib.style.setProperty('--tileW', t + 'px'); applySheetH(lib); }; new ResizeObserver(fit).observe(lib); if (tb) new ResizeObserver(fit).observe(tb); }
   // nút ✕ đóng bảng ở góc phải mỗi bảng trên điện thoại
   $$('.sheet-grip').forEach((g) => { const x = el('button', { class: 'sheet-x', title: 'Đóng', 'aria-label': 'Đóng', onclick: (e) => { e.stopPropagation(); mobile(null); } }, '✕'); g.parentNode.insertBefore(x, g); });
   document.addEventListener('keydown', (e) => {
@@ -6402,6 +6478,23 @@ function bind() {
   });
 }
 
+// chiều cao bảng: mặc định vừa đúng 2 hàng; người dùng kéo cao hơn thì nhớ đến khi kéo về
+const sheetSaved = new Map();
+function sheetKey(box) { return box.id === 'fxdock' ? 'dock-' + (st.dockMode || 'fx') : box.id === 'lib' ? 'lib-' + (box.dataset.tab || 'media') : box.id; }
+function sheetDef(box) {
+  const vh = window.innerHeight;
+  if (box.id === 'fxdock') { const g = box.querySelector('.fxstrip'); const t = g && g.firstElementChild;
+    if (t && t.offsetHeight && box.offsetHeight) return Math.min(0.62 * vh, box.offsetHeight - g.clientHeight + 2 * t.offsetHeight + 12);
+    return st.dockMode === 'trans' ? 330 : 270; }
+  if (box.id === 'lib' && (box.dataset.tab || 'media') === 'media') { const t = parseFloat(box.style.getPropertyValue('--tileH')); if (t) return Math.min(0.7 * vh, 2 * t + 6 + 48); }
+  return 0.62 * vh;
+}
+function applySheetH(box) {
+  if (!isMobile()) { box.style.height = ''; return; }
+  const vh = window.innerHeight; const def = sheetDef(box); const f = sheetSaved.get(sheetKey(box)); const h = f ? Math.max(def, f * vh) : def;
+  box.style.height = h + 'px';
+  if (box.id === 'fxdock') { const v = def + 'px'; if (document.body.style.getPropertyValue('--dockH') !== v) { document.body.style.setProperty('--dockH', v); requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); } }
+}
 function mobile(which) {
   if (which === 'settings') { showSettings(); return; }
   if (which === 'edit' && st.sel && st.sel.type === 'trans') { st.sel = null; renderInspector(); TL.draw(); }
@@ -6413,7 +6506,8 @@ function mobile(which) {
   $('#fxdock').classList.toggle('hide', !dockW); $('#fxdock').classList.toggle('tall', which === 'trans');
   document.body.classList.toggle('docked', dockW); document.body.classList.toggle('docked-tall', which === 'trans');
   requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); if (typeof TL !== 'undefined' && TL.draw) TL.draw(); });
-  if (which && lib) libTab(which);
+  if (which && lib) { $('#lib').dataset.tab = which; libTab(which); applySheetH($('#lib')); }
+  if (dockW) applySheetH($('#fxdock'));
   if ((which === 'fx' || which === 'filter') && st.plan) st.fxTarget = st.sel && st.sel.type === 'slot' ? 'slot' : which === 'filter' ? 'all' : st.fxTarget;
   if (dockW) FX.reveal();
 }
@@ -8494,6 +8588,7 @@ async function pickExportDir(force) {
   } catch (e) { if (e.name === 'AbortError') throw e; return null; }
 }
 async function doExport(W, H, fps, q) {
+  try { AN.ctx().resume(); } catch (_) {} // iOS chỉ cho mở âm thanh ngay trong cú chạm
   const fname = exportName(Math.min(W, H));
   // máy tính: hỏi nơi lưu ngay lúc bấm (trình duyệt chỉ cho phép khi vừa bấm), xong là ghi thẳng vào đó
   let dir = null;
@@ -8511,7 +8606,7 @@ async function doExport(W, H, fps, q) {
   try {
     gl.width = W; gl.height = H;
     const orig = {};
-    for (const s of st.plan.slots) { if (s.audio && s.audio.orig > 0 && !orig[s.clip.file] && st.media[s.clip.file]) { msg.textContent = 'Đọc tiếng gốc…'; try { orig[s.clip.file] = await AN.ctx().decodeAudioData(await st.media[s.clip.file].file.arrayBuffer()); } catch (_) {} } }
+    for (const s of st.plan.slots) { if (s.audio && s.audio.orig > 0 && !orig[s.clip.file] && st.media[s.clip.file]) { msg.textContent = 'Đọc tiếng gốc…'; try { orig[s.clip.file] = await AN.decodeAny(st.media[s.clip.file].file); } catch (e) { console.warn('tiếng gốc', e); } } }
     BC('Xuất video'); const blob = await EXP.run({ plan: st.plan, W, H, fps, quality: q, origBuffers: orig, onProgress: (p, t) => { bar.style.width = Math.round(p * 100) + '%'; if (t) msg.textContent = t; } });
     const url = URL.createObjectURL(blob); const file = new File([blob], fname, { type: 'video/mp4' });
     let saved = '', where = '';
@@ -8519,7 +8614,7 @@ async function doExport(W, H, fps, q) {
     if (dir) { try { const fh = await dir.getFileHandle(fname, { create: true }); const w = await fh.createWritable(); await w.write(blob); await w.close(); saved = 'ok'; where = 'Đã lưu vào thư mục ' + dir.name; } catch (e) { saved = ''; } }
     if (!saved && !isIOS()) { const a = document.createElement('a'); a.href = url; a.setAttribute('download', fname); document.body.append(a); a.click(); a.remove(); saved = 'ok'; where = 'Đã lưu vào Tải xuống'; }
     if (!isMobile()) { try { await DB.set('lastExport', { blob, name: fname, where, at: Date.now() }); } catch (_) {} } // điện thoại: không nhân đôi file lớn vào bộ nhớ (dễ bị hệ điều hành đóng trang)
-    showDone(blob, fname, where, isMobile() ? Object.assign({}, EXP.audio) : null);
+    showDone(blob, fname, where, isMobile() || isIOS() ? Object.assign({}, EXP.audio) : null);
   } catch (e) { console.error(e); box.innerHTML = ''; box.append(el('h3', {}, 'Không xuất được', el('span', { onclick: () => modal(null) }, '✕')), el('div', { class: 'meta' }, e.message)); }
   finally { EXP_ACTIVE = false; gl.width = ow; gl.height = oh; layout(); PLAY.refresh(); document.removeEventListener('visibilitychange', onVis); try { lock && lock.release(); } catch (_) {} }
 }
@@ -8573,7 +8668,7 @@ async function loadProject(pj) {
   const mf = await DB.get('music');
   if (mf) {
     st.musicFile = mf; mf._saved = true; st.musicName = pj.musicName; st.music = pj.music;
-    try { st.musicBuf = await AN.ctx().decodeAudioData(await mf.arrayBuffer()); PLAY.setMusic(st.musicBuf); } catch (_) {}
+    try { st.musicBuf = await AN.decodeAny(mf); PLAY.setMusic(st.musicBuf); } catch (_) {}
     st.musicRange = pj.musicRange;
   }
   layout();
