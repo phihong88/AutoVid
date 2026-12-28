@@ -4738,7 +4738,7 @@ const PLAY = (() => {
     const fr = frameDesc(Ls, keep, true);
     const vs = [fr.A._v, fr.B && fr.B._v].filter(Boolean);
     if (!vs.length) { eng.draw(fr); P.T = Ls.T; return; }
-    await Promise.all(vs.map((v) => (v.seeking || v.readyState < 2 ? new Promise((r) => { const done = () => { v.removeEventListener('seeked', done); v.removeEventListener('loadeddata', done); r(); }; v.addEventListener('seeked', done); v.addEventListener('loadeddata', done); setTimeout(done, 3000); }) : null)));
+    await Promise.all(vs.map((v) => (v.seeking || v.readyState < 2 ? new Promise((r) => { const done = () => { v.removeEventListener('seeked', done); v.removeEventListener('loadeddata', done); r(); }; v.addEventListener('seeked', done); v.addEventListener('loadeddata', done); setTimeout(() => { v._slow = (v._slow || 0) + 1; if (v._slow === 2 && v.readyState < 2) { try { v.load(); } catch (_) {} } done(); }, (v._slow || 0) >= 3 ? 250 : 2500); }) : null)));
     const fr2 = frameDesc(Ls, keep, true); eng.draw(fr2); P.T = Ls.T;
   }
 
@@ -5491,7 +5491,7 @@ const VSRC = (() => {
     const S = I.samples; let start = 0;
     for (let i = 0; i < S.length; i++) { if (S[i].k && S[i].t <= t0 + 1e-3) start = i; if (S[i].t > t0 + 2) break; }
     const frames = []; let wake = null, failed = null;
-    const dec = new VideoDecoder({ output: (f) => { frames.push(f); frames.sort((a, b) => a.timestamp - b.timestamp); if (wake) { const w = wake; wake = null; w(); } }, error: (e) => { failed = e; if (wake) { const w = wake; wake = null; w(); } } });
+    let lastOut = 0; const dec = new VideoDecoder({ output: (f) => { lastOut = performance.now(); frames.push(f); frames.sort((a, b) => a.timestamp - b.timestamp); if (wake) { const w = wake; wake = null; w(); } }, error: (e) => { failed = e; if (wake) { const w = wake; wake = null; w(); } } });
     dec.configure(I.cfg);
     let next = start, ended = false, buf = null, bufA = 0, bufB = 0;
     const read = async (s) => { // đọc gộp nhiều mẫu liền nhau một lần
@@ -5504,12 +5504,15 @@ const VSRC = (() => {
     const self = {
       async frameAt(t, maxSide) {
         const tu = t * 1e6 + 500;
+        let since = performance.now();
         for (let guard = 0; guard < 4000; guard++) {
           if (failed) throw failed;
+          if (document.hidden) since = performance.now();
+          if (performance.now() - Math.max(since, lastOut) > 3000) throw new Error('bộ giải mã video bị treo'); // chuyển sang cách đọc khung bằng <video>
           while (frames.length && frames[0].timestamp <= tu) { if (cur) cur.close(); cur = frames.shift(); }
           if (frames.length || ended) break;
-          if (next < S.length) { let k = 0; while (next < S.length && dec.decodeQueueSize < 12 && k < 16) { const s = S[next++]; dec.decode(new EncodedVideoChunk({ type: s.k ? 'key' : 'delta', timestamp: Math.round(s.t * 1e6), duration: Math.round(s.d * 1e6), data: await read(s) })); k++; } if (k === 0) await waitOut(); else if (!frames.length) await waitOut(); }
-          else { await dec.flush().catch(() => {}); ended = true; }
+          if (next < S.length) { let k = 0; while (next < S.length && dec.decodeQueueSize < 8 && k < 6) { const s = S[next++]; dec.decode(new EncodedVideoChunk({ type: s.k ? 'key' : 'delta', timestamp: Math.round(s.t * 1e6), duration: Math.round(s.d * 1e6), data: await read(s) })); k++; } if (k === 0) await waitOut(); else if (!frames.length) await waitOut(); }
+          else { await Promise.race([dec.flush().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]); ended = true; }
         }
         const f = cur || frames[0]; if (!f) return null;
         // xoay theo hướng quay + thu nhỏ về cỡ vừa đủ cho khung xuất
@@ -5534,7 +5537,7 @@ const VSRC = (() => {
         srcs.clear();
         for (const L of need) {
           const c = plan.slots[L.j].clip; const m = media[c.file]; if (!m || m.kind !== 'video' || bad.has(L.j)) continue;
-          if (!streams.has(L.j)) streams.set(L.j, open(m, L.src).catch(() => null));
+          if (!streams.has(L.j)) streams.set(L.j, Promise.race([open(m, L.src).catch(() => null), new Promise((r) => setTimeout(() => r(null), 8000))]));
           const s = await streams.get(L.j); if (!s) { bad.add(L.j); continue; }
           try { const cv = await s.frameAt(L.src, maxSide); if (cv) srcs.set(L.j, cv); else bad.add(L.j); } catch (e) { console.warn('vsrc', e); bad.add(L.j); s.close(); }
         }
@@ -5554,7 +5557,7 @@ const EXP = (() => {
       { codec: 'avc1.640034', mux: 'avc' }, { codec: 'avc1.640033', mux: 'avc' }, { codec: 'avc1.640028', mux: 'avc' }, { codec: 'avc1.4d0034', mux: 'avc' }, { codec: 'avc1.42e034', mux: 'avc' },
       { codec: 'vp09.00.40.08', mux: 'vp9' }, { codec: 'av01.0.08M.08', mux: 'av1' },
     ];
-    for (const hw of ['prefer-hardware', 'no-preference']) for (const o of opts) {
+    for (const hw of safeMode ? ['prefer-software', 'no-preference'] : ['prefer-hardware', 'no-preference']) for (const o of opts) {
       const cfg = { codec: o.codec, width: w, height: h, bitrate, framerate: fps, hardwareAcceleration: hw, avc: o.mux === 'avc' ? { format: 'avc' } : undefined };
       try { const r = await VideoEncoder.isConfigSupported(cfg); if (r.supported) return { cfg: r.config, mux: o.mux }; } catch (_) {}
     }
@@ -5686,8 +5689,20 @@ const EXP = (() => {
     }
   }
 
+  let safeMode = false;
+  const stallError = () => Object.assign(new Error('Bộ mã hóa video của máy bị treo. Hãy đóng các ứng dụng khác rồi xuất lại ở độ phân giải thấp hơn.'), { stall: true });
+  // bộ mã hóa treo giữa chừng → tự xuất lại một lần ở chế độ an toàn
+  async function run(args) {
+    safeMode = false;
+    try { return await runOnce(args); }
+    catch (e) {
+      if (!e.stall || cancel) throw e;
+      safeMode = true; args.onProgress && args.onProgress(0, 'Máy bị treo, đang tự xuất lại ở chế độ an toàn…');
+      return await runOnce(args);
+    }
+  }
   // plan, kích thước ra, onProgress(0..1, chữ)
-  async function run({ plan, W, H, fps = 30, quality = 'std', origBuffers, onProgress }) {
+  async function runOnce({ plan, W, H, fps = 30, quality = 'std', origBuffers, onProgress }) {
     if (!window.VideoEncoder || !window.Mp4Muxer) throw new Error('Trình duyệt chưa hỗ trợ xuất video. Hãy dùng Chrome hoặc Edge bản mới.');
     cancel = false;
     const D = plan.music.end - plan.music.start; const n = Math.round(D * fps);
@@ -5722,7 +5737,7 @@ const EXP = (() => {
     // hình: dựng từng khung bằng đúng bộ dựng của màn hình xem trước
     const out = document.createElement('canvas'); out.width = W; out.height = H; const og = out.getContext('2d');
     // video nguồn: giải mã tuần tự bằng bộ giải mã phần cứng thay vì tua từng khung
-    const prov = VSRC.ok() && !window.HV_NOVSRC ? VSRC.provider(plan, PLAY.media(), Math.round(Math.max(W, H) * 1.25)) : null; PLAY.setProvider(prov);
+    const prov = VSRC.ok() && !window.HV_NOVSRC && !safeMode ? VSRC.provider(plan, PLAY.media(), Math.round(Math.max(W, H) * 1.25)) : null; PLAY.setProvider(prov);
     try {
     const t0 = performance.now();
     for (let f = 0; f < n; f++) {
@@ -5734,12 +5749,16 @@ const EXP = (() => {
       PLAY.P.T = T; GZ.drawTitles(og, W, H, T, plan);
       const vf = new VideoFrame(out, { timestamp: Math.round(T * 1e6), duration: Math.round(1e6 / fps) });
       venc.encode(vf, { keyFrame: f % (fps * 2) === 0 }); vf.close();
-      while (venc.encodeQueueSize > 20) await sleep(2);
+      for (let w0 = Date.now(); venc.encodeQueueSize > 20;) {
+        if (err) throw err; if (cancel) throw new Error('Đã hủy');
+        if (document.hidden) w0 = Date.now(); else if (Date.now() - w0 > 12000) throw stallError();
+        await sleep(2);
+      }
       if (onProgress && f % 3 === 0) { const el = (performance.now() - t0) / 1000; const eta = el / (f + 1) * (n - f - 1); onProgress((f + 1) / n, `Đang xuất ${Math.round((f + 1) / n * 100)}% · còn ${eta >= 60 ? Math.floor(eta / 60) + ' phút ' + Math.round(eta % 60) + ' giây' : Math.ceil(eta) + ' giây'}`); }
     }
-    await venc.flush(); venc.close(); muxer.finalize();
+    await new Promise((ok, no) => { const tm = setTimeout(() => no(stallError()), 30000); venc.flush().then(() => { clearTimeout(tm); ok(); }, (e) => { clearTimeout(tm); no(err || e); }); }); if (err) throw err; venc.close(); muxer.finalize();
     EXP.lastStats = { frames: n, sec: (performance.now() - t0) / 1000 };
-    } finally { PLAY.setProvider(null); if (prov) prov.close(); }
+    } finally { PLAY.setProvider(null); if (prov) prov.close(); try { if (venc.state !== 'closed') venc.close(); } catch (_) {} }
     return new Blob([target.buffer], { type: 'video/mp4' });
   }
   return { run, stop: () => { cancel = true; } };
@@ -8730,6 +8749,7 @@ async function pickExportDir(force) {
   } catch (e) { if (e.name === 'AbortError') throw e; return null; }
 }
 async function doExport(W, H, fps, q) {
+  if (st.plan) togglePlay(false); // không để xem trước chạy song song, tranh bộ giải mã
   try { AN.ctx().resume(); } catch (_) {} // iOS chỉ cho mở âm thanh ngay trong cú chạm
   const fname = exportName(Math.min(W, H));
   // máy tính: hỏi nơi lưu ngay lúc bấm (trình duyệt chỉ cho phép khi vừa bấm), xong là ghi thẳng vào đó
