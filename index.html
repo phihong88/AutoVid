@@ -4942,7 +4942,7 @@ const TL = (() => {
           grip(x0, canTrim(i, 'L')); grip(x0 + w - hw, canTrim(i, 'R'));
           if (T.drag && T.drag.kind === 'edge') { const lbl = s.dur.toFixed(1) + 's'; g.font = '600 11px system-ui'; const tw = g.measureText(lbl).width + 10; const lx = Math.max(x0 + 2, Math.min(x0 + w - tw - 2, x0 + w / 2 - tw / 2)); g.fillStyle = 'rgba(0,0,0,.75)'; rr(g, lx, L.vid + 3, tw, 16, 4); g.fill(); g.fillStyle = '#fff'; g.fillText(lbl, lx + 5, L.vid + 15); } }
         if (T.drag && T.drag.kind === 'slot' && T.drag.over === i && T.drag.from !== i) { g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; rr(g, x0 + 1, L.vid + 1, w - 2, L.vidH - 2, 4); g.stroke(); }
-        if (w > 26) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x0 + 2, L.vid + L.vidH - 15, 18 + (s.velocity ? 12 : 0), 13); g.fillStyle = '#fff'; g.font = '10px system-ui'; g.fillText(String(i + 1) + (s.velocity ? ' ⏩' : ''), x0 + 5, L.vid + L.vidH - 5); }
+        if (w > 26) speedMark(g, s, i, x0, w);
         if (s.lockFx && w > 14) { g.fillStyle = '#e8e8ec'; g.beginPath(); g.arc(x0 + w - 7, L.vid + 7, 3.5, 0, 7); g.fill(); }
         if (i > 0 && jVis(i)) { // nút chuyển cảnh giữa hai đoạn (bấm để chọn), như CapCut
           const on = st.sel && st.sel.type === 'trans' && st.sel.k === i; const has = s.transitionIn.type !== 'cut'; const cy = L.vid + L.vidH / 2;
@@ -5000,6 +5000,38 @@ const TL = (() => {
     if (T.drag && T.drag.kind === 'edge' && T.drag.snapAt != null) { const sx = X(T.drag.snapAt); g.strokeStyle = '#ffd43b'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(sx, L.ruler); g.lineTo(sx, L.H); g.stroke(); }
     if (T.audition != null) { const x = X(T.audition); g.strokeStyle = '#e8e8ec'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, L.mus); g.lineTo(x, H); g.stroke(); }
     if (p) { const x = X(ws() + (PLAY.P.T || 0)); const on = T.drag && T.drag.kind === 'scrub'; g.strokeStyle = '#fff'; g.lineWidth = on ? 2.5 : 2; g.beginPath(); g.moveTo(x, 6); g.lineTo(x, H); g.stroke(); g.fillStyle = '#fff'; rr(g, x - 7, 0, 14, 16, 4); g.fill(); g.fillStyle = '#0f0f11'; g.fillRect(x - 0.75, 4, 1.5, 8); }
+  }
+  // góc dưới mỗi đoạn: số thứ tự + (đường cong tốc độ thu nhỏ) hoặc (mũi tên xanh + x2 / x0,6)
+  function speedArrow(g, x, y) {
+    g.fillStyle = '#2f8fe8'; rr(g, x, y, 13, 11, 2.5); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); [2, 7].forEach((dx) => { g.moveTo(x + dx, y + 2); g.lineTo(x + dx + 4.5, y + 5.5); g.lineTo(x + dx, y + 9); g.closePath(); }); g.fill();
+  }
+  function speedMark(g, s, i, x0, w) {
+    const bot = L.vid + L.vidH; const num = String(i + 1); const sp = s.clip.speed || 1;
+    g.save(); g.beginPath(); g.rect(x0, L.vid, w, L.vidH); g.clip();
+    g.font = '10px system-ui'; const nw = g.measureText(num).width + 6;
+    const flat = !s.velocity && !s.clip.isImage && Math.abs(sp - 1) >= 0.03;
+    const txt = flat ? 'x' + String(+sp.toFixed(sp < 1 ? 2 : 1)).replace('.', ',') : '';
+    const full = flat ? nw + 17 + g.measureText(txt).width + 3 : nw;
+    g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(x0 + 2, bot - 15, full, 13);
+    g.fillStyle = '#fff'; g.fillText(num, x0 + 5, bot - 5);
+    if (flat) { speedArrow(g, x0 + 2 + nw, bot - 14); g.fillStyle = '#fff'; g.fillText(txt, x0 + 2 + nw + 16, bot - 5); }
+    if (s.velocity) {
+      const cx = x0 + 4 + nw, cw = w - nw - 7, ch = Math.max(16, Math.min(34, L.vidH * 0.38)), cy = bot - ch - 2;
+      if (cw >= 14) {
+        g.fillStyle = 'rgba(0,0,0,.65)'; rr(g, cx, cy, cw, ch, 3); g.fill();
+        const x = PLAY.info()[i]; const hIn = x ? x.hIn : 0;
+        const n = Math.max(12, Math.min(120, Math.round(cw / 2)));
+        const vals = []; for (let k = 0; k <= n; k++) vals.push(VEL.speedAt(s.dur * k / n + hIn, (s.velocity.at || 0) + hIn, s.velocity));
+        // thang log quanh mức 1×, co giãn theo đỉnh của chính đường cong để thấy rõ hình dạng
+        const lg = vals.map((v) => Math.log2(Math.max(0.2, v))); const lo = Math.min(-0.5, ...lg), hi = Math.max(0.5, ...lg);
+        const Y = (v) => cy + 3 + (hi - v) / (hi - lo) * (ch - 6);
+        g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(cx + 2, Y(0)); g.lineTo(cx + cw - 2, Y(0)); g.stroke(); g.setLineDash([]);
+        g.strokeStyle = '#4db2ff'; g.lineWidth = 1.6; g.lineJoin = 'round'; g.beginPath();
+        lg.forEach((v, k) => { const px = cx + 2 + (cw - 4) * k / n; if (k) g.lineTo(px, Y(v)); else g.moveTo(px, Y(v)); }); g.stroke();
+      }
+    }
+    g.restore();
   }
   const SEC_COLOR = { intro: '#3a3a40', verse: '#4a4a52', build: '#6c6c76', drop: '#e8e8ec', chorus: '#a9a9b1', bridge: '#55555e', outro: '#333338' };
 
