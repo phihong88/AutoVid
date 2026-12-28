@@ -4808,9 +4808,10 @@ const PLAY = (() => {
         const v = elFor(L.j, [Ls.A.j, Ls.B && Ls.B.j, Ls.A.j + 1]); const sp = speedAt(L.j, L.tl);
         const au = plan.slots[L.j].audio; v.muted = !(au && au.orig > 0) || !!Ls.B || !!plan.settings.muteOrig; v.volume = au && au.orig ? Math.min(1, au.orig) : 0;
         if (sp <= 0.01) { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - L.src) > 0.08) v.currentTime = L.src; return; }
-        const rate = Math.max(0.25, Math.min(4, sp)); if (Math.abs(v.playbackRate - rate) > 0.01) v.playbackRate = rate;
+        const err = v.paused || v.seeking ? 0 : L.src - v.currentTime;
+        const rate = Math.max(0.25, Math.min(4, sp * (1 + Math.max(-0.2, Math.min(0.2, Math.abs(err) > 0.05 ? err : 0))))); if (Math.abs(v.playbackRate - rate) > 0.03) v.playbackRate = rate;
         if (v.paused) { v.currentTime = L.src; v.play().catch(() => {}); }
-        else if (Math.abs(v.currentTime - L.src) > (plan.slots[L.j].velocity ? 0.12 : 0.3)) v.currentTime = L.src;
+        else if (!v.seeking && Math.abs(err) > 0.45) v.currentTime = L.src;
       });
       // chuẩn bị trước đoạn kế tiếp
       const nj = Ls.A.j + 1; if (nj < plan.slots.length && info[nj].a - T < 1.2) { const v = elFor(nj, [Ls.A.j, nj]); if (v && v.paused) { const want = srcTime(nj, 0); if (Math.abs(v.currentTime - want) > 0.05 && !v.seeking) v.currentTime = want; } }
@@ -6310,26 +6311,167 @@ function manualSpeed(i, sp) {
   s.velocity = null; c.speed = sp; s.dur = +Math.max(0.2, srcLen / sp).toFixed(3); manualReflow();
 }
 // AUTO: video quay giữ nội dung — không phủ hiệu ứng liên tục, đoạn video không bị băm nhỏ, ưu tiên chuyển cảnh
-const VIDEO_SAFE_TRANS = ['whip-blur-left', 'whip-blur-right', 'zoom-blur', 'blur-dissolve', 'flash', 'dissolve', 'whip-blur-up'];
-function videoSafe(plan) {
-  const bp = (st.music && st.music.beatPeriod) || 0.5; const minV = Math.max(2.4, bp * 4);
+// ---------- dựng từ video: cắt theo nhạc · xen cảnh Xa – Trung – Cận · chuyển cảnh mềm ~0,8s · đường cong tốc độ theo số khung hình ----------
+const SOFT_TR = {
+  calm: ['dissolve', 'blur-dissolve', 'fade-slow', 'mix', 'fade-out-in', 'fade-gray'],
+  calmStart: ['dip-black', 'fade-gray', 'fade-out-in', 'light-leak'],
+  peak: ['mix', 'blur-dissolve', 'zoomin', 'dissolve', 'light-leak', 'zoom-out-in'],
+  peakStart: ['flash', 'zoomin', 'light-leak', 'film-burn', 'zoom-out-in'],
+};
+const SIZE_VI = ['Xa', 'Trung', 'Cận'];
+// 0 = Xa, 1 = Trung, 2 = Cận — theo chiều cao khuôn mặt; không có mặt thì theo độ trải của chi tiết
+function shotSize(sh) {
+  const f = sh.faceU;
+  if (f && f.mh) return f.mh >= 0.2 ? 2 : f.mh >= 0.085 ? 1 : 0;
+  const w = sh.wide == null ? 0.5 : sh.wide;
+  return w >= 0.62 ? 0 : w >= 0.25 ? 1 : 2;
+}
+// số khung hình/giây của video gốc (đọc phần mô tả MP4/MOV, không nạp cả file); không đọc được thì coi là 30
+async function srcFps(m) {
+  if (m.srcFps) return m.srcFps;
+  let fps = 30;
+  try {
+    const file = m.file; const mp = MP4Box.createFile(); let info = null; mp.onReady = (i) => { info = i; }; mp.onError = () => {};
+    let off = 0;
+    for (let n = 0; n < 80 && !info && off < file.size; n++) {
+      const buf = await file.slice(off, off + 1048576).arrayBuffer(); buf.fileStart = off; const next = mp.appendBuffer(buf);
+      off = next > off ? next : off + buf.byteLength;
+    }
+    const v = info && info.videoTracks && info.videoTracks[0];
+    if (v && v.nb_samples > 2 && v.duration > 0) fps = v.nb_samples / (v.duration / v.timescale);
+  } catch (e) { console.warn('fps', e); }
+  m.srcFps = Math.max(10, Math.min(240, +fps.toFixed(2)));
+  return m.srcFps;
+}
+// tốc độ chậm nhất mà vẫn còn ~24 hình/giây thật (30fps → 0,8× · 60fps → 0,4× · 24fps → không làm chậm)
+const minSpeedOf = (fps) => Math.max(0.35, Math.min(1, 23.9 / fps));
+
+async function videoMontage(plan) {
+  if (!plan.slots.some((s) => !s.clip.isImage)) return plan;
+  const music = st.music || {}; const bp = music.beatPeriod || 0.5;
+  const vids = st.shots.filter((x) => !x.isImage && x.end - x.start >= 0.5);
+  if (!vids.length) return plan;
+  for (const id of new Set(vids.map((x) => x.file))) await srcFps(st.media[id]);
+  const rand = DSP.rng((st.seed || 1) * 131 + 7);
+  const isPeak = (s) => s.section === 'drop' || s.section === 'chorus';
+  const longest = Math.max(...vids.map((x) => x.end - x.start));
+
+  // 1. độ dài mỗi cảnh theo đoạn nhạc (điểm cắt vẫn nằm đúng phách): cao trào nhanh, đoạn êm dài
   for (let i = 0; i < plan.slots.length; i++) {
     const s = plan.slots[i]; if (s.clip.isImage) continue;
-    const sh = st.shotById[s.clip.shotId]; const avail = sh ? (sh.end - (s.clip.srcStart || sh.start)) / (s.clip.speed || 1) : 99;
-    // gộp đoạn kế tiếp vào nếu đoạn video quá ngắn
-    while (s.dur < minV && i + 1 < plan.slots.length && s.dur + plan.slots[i + 1].dur <= Math.max(minV, avail) + 0.05) {
-      const nx = plan.slots.splice(i + 1, 1)[0]; s.t1 = nx.t1; s.dur = +(s.t1 - s.t0).toFixed(3);
-    }
-    // hiệu ứng: chỉ một cú nảy ngắn ở nhát mạnh nhất, còn lại để nguyên hình
-    const strong = (s.hits || []).filter((h) => h.s >= 0.75).slice(0, 2);
-    s.effects = strong.length ? ['hit-zoom'] : []; s.hits = strong.length ? strong : [{ t: 0, s: 0.5 }];
-    s.clip.lut = s.clip.lut; // giữ màu
-    if (i > 0 && (!s.transitionIn || s.transitionIn.type === 'cut') && plan.slots[i - 1]) {
-      const tp = VIDEO_SAFE_TRANS[(i * 7 + (st.seed || 0)) % VIDEO_SAFE_TRANS.length];
-      s.transitionIn = { type: tp, dur: +Math.min(0.4, s.dur * 0.3, plan.slots[i - 1].dur * 0.5).toFixed(2) };
+    const want = Math.max(isPeak(s) ? 2.2 : s.section === 'build' ? 2.6 : 3.2, bp * (isPeak(s) ? 4 : 6));
+    while (s.dur < want - 0.05 && i + 1 < plan.slots.length) {
+      const nx = plan.slots[i + 1]; const sum = nx.t1 - s.t0;
+      if (s.dur >= 2 && (nx.sectionStart || sum > Math.max(2.4, longest - 0.8))) break;
+      plan.slots.splice(i + 1, 1); s.t1 = nx.t1; s.dur = +(s.t1 - s.t0).toFixed(3);
     }
   }
-  plan.slots.forEach((s, i) => { s.index = i; });
+  const last = plan.slots[plan.slots.length - 1];
+  if (plan.slots.length > 1 && last.dur < 2 && !last.clip.isImage) { plan.slots.pop(); const p = plan.slots[plan.slots.length - 1]; p.t1 = last.t1; p.dur = +(p.t1 - p.t0).toFixed(3); }
+  // cảnh quá dài → chia nhỏ đúng phách (cao trào ≤ 3,5s · dồn ≤ 4s · êm ≤ 5s)
+  for (let i = 0; i < plan.slots.length; i++) {
+    const s = plan.slots[i]; if (s.clip.isImage) continue;
+    const max = isPeak(s) ? 3.5 : s.section === 'build' ? 4 : 5; if (s.dur <= max + 0.3) continue;
+    const n = Math.ceil(s.dur / max); const cuts = [s.t0];
+    for (let k = 1; k < n; k++) {
+      const want = s.t0 + s.dur * k / n;
+      const near = (music.beats || []).filter((b) => b - cuts[cuts.length - 1] >= 2 && s.t1 - b >= 2 && Math.abs(b - want) < 1).sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
+      const t = near != null ? near : want; if (t - cuts[cuts.length - 1] >= 2 && s.t1 - t >= 2) cuts.push(+t.toFixed(3));
+    }
+    cuts.push(s.t1);
+    const parts = cuts.slice(0, -1).map((t0, k) => Object.assign({}, s, { t0, t1: cuts[k + 1], dur: +(cuts[k + 1] - t0).toFixed(3), sectionStart: k === 0 && s.sectionStart, role: k === 0 ? s.role : 'body' }));
+    plan.slots.splice(i, 1, ...parts); i += parts.length - 1;
+  }
+  plan.slots.forEach((s, i) => { s.index = i; s.hits = (music.hits || []).filter((h) => h.t >= s.t0 + 0.04 && h.t < s.t1 - 0.06).map((h) => ({ t: +(h.t - s.t0).toFixed(3), s: h.s })); });
+
+  // 2. chuyển cảnh mềm, trung bình 0,8s (êm 0,9 · thường 0,8 · cao trào 0,7)
+  const recent = [];
+  plan.slots.forEach((s, i) => {
+    if (!i) { s.transitionIn = { type: 'cut', dur: 0 }; return; }
+    const p = plan.slots[i - 1]; if (s.clip.isImage && p.clip.isImage) return;
+    const peak = isPeak(s); const start = s.sectionStart || s.section !== p.section;
+    const pool = SOFT_TR[(peak ? 'peak' : 'calm') + (start ? 'Start' : '')];
+    const fresh = pool.filter((t) => !recent.slice(-3).includes(t)); const a = fresh.length ? fresh : pool;
+    const type = a[Math.floor(rand() * a.length)]; recent.push(type);
+    const dur = Math.min(peak ? 0.7 : ['intro', 'bridge', 'outro'].includes(s.section) ? 0.9 : 0.8, s.dur * 0.42, p.dur * 0.42);
+    s.transitionIn = { type, dur: +Math.max(0.3, dur).toFixed(2) };
+  });
+
+  // 3. chọn cảnh: Xa → Trung → Cận, mở đầu và kết bằng cảnh xa; hợp năng lượng nhạc, hạn chế lặp
+  const used = new Map(); let prev = null; let step = 0, sinceCurve = 9;
+  const CYCLE = [0, 1, 2, 1];
+  const sizes = new Set(vids.map(shotSize));
+  for (let i = 0; i < plan.slots.length; i++) {
+    const s = plan.slots[i]; if (s.clip.isImage) { prev = null; continue; }
+    const peak = isPeak(s), calm = ['intro', 'bridge', 'outro'].includes(s.section);
+    const hIn = (s.transitionIn.dur || 0) / 2, nxt = plan.slots[i + 1];
+    const L = s.dur + hIn + (nxt ? (nxt.transitionIn.dur || 0) / 2 : 0);
+    const outro = i === plan.slots.length - 1;
+    let want = i === 0 || outro ? 0 : CYCLE[step % CYCLE.length];
+    if (s.sectionStart && peak && i > 0) want = 2;
+    let best = null;
+    for (const sh of vids) {
+      const len = sh.end - sh.start - 0.1; const n = (used.get(sh.id) || []).length;
+      const size = shotSize(sh);
+      let sc = 0.5 * (sh.tech || 0.5) + 0.6 * (sh.aesthetic || 0.5) - 0.8 * Math.max(0, (sh.shake || 0) - 0.35);
+      sc += sizes.size > 1 ? 1.1 - 0.9 * Math.abs(size - want) : 0;
+      sc += peak ? 0.7 * (sh.motion || 0) : calm ? 0.4 * (1 - (sh.motion || 0)) : 0;
+      sc -= 1.4 * n; if (len < L) sc -= 2.5 * (1 - len / L) + 0.5;
+      if (prev) { if (prev.id === sh.id) sc -= 2.5; else if (prev.file === sh.file) sc -= 0.35; }
+      sc += (rand() - 0.5) * 0.3;
+      if (!best || sc > best.sc) best = { sc, sh, size };
+    }
+    const sh = best.sh; const m = st.media[sh.file]; const fps = m.srcFps || 30; const minS = minSpeedOf(fps);
+    const a0 = sh.start + 0.05; const avail = Math.max(0.3, sh.end - 0.05 - a0);
+
+    // đường cong tốc độ: phóng nhanh → chậm đúng phách → nhanh lại; không áp liên tiếp, chỉ khi cảnh đủ dài
+    const slow = +Math.max(minS, peak ? 0.5 : 0.65).toFixed(3);
+    const hit = (s.hits || []).filter((h) => h.t > s.dur * 0.3 && h.t < s.dur * 0.65).sort((x, y) => y.s - x.s)[0];
+    const at = hit ? hit.t : s.dur * 0.45;
+    let kind = '', v = null;
+    if (L >= 2.2 && sinceCurve >= 1) {
+      if (peak) { kind = 'montage'; v = { fast: 1.8, slow, ramp: 0.38, hold: Math.min(1, L * 0.3), freeze: 0 }; }
+      else if (nxt && isPeak(nxt) && nxt.sectionStart) { kind = 'flashout'; v = { fast: 1, slow: 1.7, ramp: 0.4, hold: 99, freeze: 0 }; }
+      else if (s.sectionStart && !calm && i > 0) { kind = 'flashin'; v = { fast: 1.7, slow: 1, ramp: 0.4, hold: 99, freeze: 0 }; }
+      else if (sinceCurve >= 2 && !outro && i > 0) { kind = 'hero'; v = { fast: 1.45, slow, ramp: 0.45, hold: Math.min(1.1, L * 0.3), freeze: 0 }; }
+    }
+    let speed = 1, vel = null, atRel = at;
+    if (kind) {
+      if (kind === 'flashin') atRel = Math.min(s.dur * 0.45, 0.6);
+      if (kind === 'flashout') atRel = Math.max(s.dur * 0.55, s.dur - 0.7);
+      const avg = VEL.profile(L, Math.max(0.02, Math.min(L - 0.05, atRel + hIn)), v).avg;
+      if (avg * L <= avail) { speed = avg; vel = Object.assign({ kind, at: +atRel.toFixed(3) }, v); }
+    }
+    if (!vel) {
+      if (avail < L) speed = Math.max(minS, avail / L); // cảnh ngắn: làm chậm vừa đủ, không quá ngưỡng khựng
+      else if (calm && minS <= 0.7 && avail >= L * 0.7) speed = 0.7; // video 60fps trở lên: quay chậm nhẹ ở đoạn êm
+    }
+    sinceCurve = vel ? 0 : sinceCurve + 1;
+
+    // cửa sổ nguồn: đoạn đẹp nhất, không trùng phần đã dùng; khoảnh khắc đắt rơi vào chỗ quay chậm
+    const need = speed * L; const room = Math.max(0, avail - need);
+    let srcAt = 0; if (vel) for (let t = 0; t < atRel + hIn + 0.3; t += 0.02) srcAt += VEL.speedAt(t, atRel + hIn, vel) * 0.02;
+    let win = a0, ws = -1e9;
+    for (let k = 0; k <= 16; k++) {
+      const f = a0 + room * k / 16, t = f + need;
+      const x = Math.max(0, Math.floor((f - sh.start) * CLP.AFPS)), y = Math.max(x + 1, Math.ceil((t - sh.start) * CLP.AFPS));
+      const ser = (sh.series || []).slice(x, y); let sc = ser.length ? DSP.mean(ser) : 0.5;
+      if ((used.get(sh.id) || []).some(([p, q]) => f < q && t > p)) sc -= 0.6;
+      if (vel && vel.kind !== 'flashin' && vel.kind !== 'flashout' && sh.moments && sh.moments.length) sc += 0.8 * Math.max(...sh.moments.map((mo) => (Math.abs(mo.t - (f + srcAt)) < 0.5 ? mo.s : 0)));
+      if (sc > ws) { ws = sc; win = f; }
+    }
+    if (!used.has(sh.id)) used.set(sh.id, []); used.get(sh.id).push([win, win + need]);
+
+    const subj = sh.faceU ? { x: sh.faceU.cx, y: Math.min(0.85, sh.faceU.cy + 0.04) } : { x: sh.subjectX == null ? 0.5 : sh.subjectX, y: 0.5 };
+    s.clip = { shotId: sh.id, file: sh.file, isImage: false, hasAudio: !!sh.hasAudio, srcStart: +win.toFixed(3), srcEnd: +(win + need).toFixed(3), speed: +speed.toFixed(3), subjectX: subj.x, subjectY: subj.y, face: !!sh.faceU, motion: sh.motion, pan: sh.pan, thumb: sh.thumb, width: sh.width, height: sh.height, size: SIZE_VI[best.size] };
+    s.velocity = vel; s.montage = true;
+    s.audio = { orig: st.settings.origAudio && sh.hasAudio && !vel ? st.settings.origAudio : 0, music: 1 };
+    const strong = peak && s.sectionStart ? s.hits.filter((h) => h.s >= 0.75).slice(0, 1) : [];
+    s.effects = strong.length ? ['hit-zoom'] : []; if (strong.length) s.hits = strong; else s.hits = [{ t: 0, s: 0.5 }];
+    if (i > 0 && i < plan.slots.length - 1) step++;
+    prev = sh;
+  }
+  plan.sfx = (plan.sfx || []).filter((e) => e.time < plan.music.end - plan.music.start);
   return plan;
 }
 
@@ -7814,7 +7956,7 @@ async function build(variant) {
       window: r ? { start: r.a, end: Math.min(D, r.b), fadeIn: r.a > 0.05 ? 0.04 : 0, fadeOut: r.b < D - 0.2 ? Math.min(1.5, (r.b - r.a) * 0.08) : 0 } : undefined };
     if (prev) pushUndo();
     BC('Dựng kịch bản video'); const plan = A.build(st.music, useShots, opts); BC('Dựng kịch bản xong, vẽ xem trước');
-    if (!st.oneImage) videoSafe(plan);
+    if (!st.oneImage) { BC('Ghép cảnh video theo nhạc'); await videoMontage(plan); }
     if (st.oneImage) { // một ảnh: mọi đoạn dùng ảnh đó, cắt liền theo nhịp, hiệu ứng làm mới ở mỗi nhát
       plan.slots.forEach((s, i) => { if (i > 0 && !(s.sectionStart && ['drop', 'chorus'].includes(s.section) && /flash|zoom/.test(s.transitionIn.type))) { s.transitionIn = { type: 'cut', dur: 0 }; } FX.ensureHits(s); });
       plan.sfx = [];
@@ -7826,7 +7968,7 @@ async function build(variant) {
     softTitles(plan);
     if (plan.recipe) rememberRecipe(plan.recipe.id);
     st.plan = plan; st.musicRange = { a: plan.music.start, b: plan.music.end }; st.sel = null;
-    plan.slots.forEach((s, i) => { if (!s.clip.isImage) { const sh = st.shotById[s.clip.shotId]; if (sh) fitClip(i, sh, s.clip.srcStart); } });
+    plan.slots.forEach((s, i) => { if (!s.clip.isImage && !s.montage) { const sh = st.shotById[s.clip.shotId]; if (sh) fitClip(i, sh, s.clip.srcStart); } });
     PLAY.setPlan(plan); TL.fit(plan.music.start - 1.5, plan.music.end + 1.5);
     renderInspector(); renderLib(); updateEmpty(); rangeChanged(false); showIntent(); FX.srcChanged(); FX.render(); renderEdbar();
     await PLAY.seek(0); GZ.draw();
@@ -7998,7 +8140,7 @@ function applySpeedCurve(i, kind, noCommit) {
     const p = st.plan, s = p.slots[i]; const x = PLAY.info()[i]; const L = x ? x.L : s.dur;
     if (!kind) { s.velocity = null; s.clip.speed = 1; }
     else {
-      const c = SPEED_CURVES[kind]; const hits = (s.hits || []).filter((h) => h.t > 0.25 && h.t < L - 0.3);
+      const c = noCommit && s.velocity && s.velocity.kind === kind ? { v: Object.assign({}, s.velocity) } : SPEED_CURVES[kind]; const hits = (s.hits || []).filter((h) => h.t > 0.25 && h.t < L - 0.3);
       let at = hits.length ? hits.sort((a, b) => b.s - a.s)[0].t : L * 0.45;
       if (kind === 'flashin') at = Math.min(L * 0.45, 0.55); if (kind === 'flashout') at = Math.max(L * 0.55, L - 0.6);
       s.velocity = Object.assign({ kind, at: +at.toFixed(3) }, c.v);
