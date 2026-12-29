@@ -218,7 +218,7 @@ textarea.tt { width: 100%; min-height: 60px; resize: vertical; }
   body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   #ws { display: flex; flex-direction: column; }
   body.docked { padding-bottom: calc(60px + var(--dockH, 250px) + env(safe-area-inset-bottom)); } body.docked-tall { padding-bottom: calc(60px + var(--dockH, 292px) + env(safe-area-inset-bottom)); }
-  body.docked #dirbar, body.docked #hint { display: none; } body.docked #tlwrap { height: 170px; }
+  body.docked #dirbar, body.docked #hint { display: none; } body.docked #tlwrap { height: clamp(116px, 16vh, 170px); }
   #center { flex: 1; min-height: 0; } #stage { padding: 4px; }
   #transport { padding: 4px 8px; }
   #tlwrap { flex: none; height: 216px; } .tlbar { padding: 3px 8px; } #tlInfo { display: none; } .tlbar .btn .t { font-size: 11.5px; }
@@ -363,7 +363,7 @@ body.manual #dirbar .acts { margin-left: auto; }
 /* điện thoại / iPad: mọi bảng mở cao bằng nhau, lưới xem trước đúng 2 hàng trọn vẹn (kéo mép trên: 1 hàng ↔ nhiều hàng) */
 @media (max-width: 820px) {
   #lib .tb { padding-top: 14px; }
-  #fxdock .fxstrip { grid-auto-rows: var(--rowH, 86px); grid-template-columns: repeat(auto-fill, minmax(var(--colW, 68px), 1fr)); padding-bottom: 0; scroll-snap-type: y mandatory; }
+  #fxdock .fxstrip { grid-auto-rows: var(--rowH, 86px); grid-template-columns: repeat(auto-fill, minmax(clamp(66px, calc(var(--pvH, 100px) * var(--pvr, .5625)), 130px), 1fr)); padding-bottom: 0; scroll-snap-type: y mandatory; }
   #fxdock .fxstrip .fxt { display: flex; flex-direction: column; height: var(--rowH, 86px); min-height: 0; scroll-snap-align: start; }
   #fxdock .fxstrip .fxt .cv { flex: 1; min-height: 0; aspect-ratio: auto; }
   #fxdock .fxstrip .fxt canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -373,11 +373,11 @@ body.manual #dirbar .acts { margin-left: auto; }
   #lib .tpls .tp, #insp .tpls .tp { display: flex; flex-direction: column; height: var(--rowH, 90px); min-height: 0; padding: 4px; line-height: 14px; font-size: 11px; white-space: nowrap; overflow: hidden; }
   #lib .tpls canvas, #insp .tpls canvas { flex: 1; min-height: 0; height: 0; object-fit: contain; background: none; margin-bottom: 2px; }
   #lib #tbText { padding-bottom: 6px; }
-  #insp .fxg2 { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)) !important; }
+  #insp .fxg2 { grid-template-columns: repeat(auto-fill, minmax(clamp(66px, calc(var(--pvH, 100px) * var(--pvr, .5625)), 130px), 1fr)) !important; }
   #lib .tpls .tp span, #insp .tpls .tp span { flex: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #fxdock .fxstrip .fxt .cv { width: calc((var(--rowH, 86px) - 16px) * var(--pvr, .5625)); max-width: 100%; align-self: center; }
   #fxdock .fxstrip .fxt canvas { object-fit: contain; }
-  #insp .fxg2 .fxt .cv { aspect-ratio: auto; height: 64px; width: calc(64px * var(--pvr, .5625)); max-width: 100%; margin: 0 auto; } #insp .fxg2 .fxt canvas { position: absolute; inset: 0; object-fit: contain; }
+  #insp .fxg2 .fxt .cv { aspect-ratio: auto; height: var(--pvH, 100px); width: calc(var(--pvH, 100px) * var(--pvr, .5625)); max-width: 100%; margin: 0 auto; } #insp .fxg2 .fxt canvas { position: absolute; inset: 0; object-fit: contain; }
   #insp .fxg2 .fxt .lb2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #fxdock .fxdockhead .trnav { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; }
   #fxdock .fxdockhead .trnav input { flex: 1; min-width: 40px; width: 40px; }
@@ -6789,7 +6789,9 @@ function bind() {
 const sheetSaved = new Map();
 function sheetKey(box) { return box.id === 'fxdock' ? 'dock-' + (st.dockMode || 'fx') : box.id === 'lib' ? 'lib-' + (box.dataset.tab || 'media') : box.id; }
 // một chiều cao mặc định chung cho mọi bảng
-function sheetDef() { const vh = window.innerHeight; return Math.round(Math.min(0.56 * vh, Math.max(262, Math.min(318, 0.33 * vh)))); }
+function sheetDef() { const vh = window.innerHeight; return Math.round(Math.min(0.5 * vh, Math.max(340, Math.min(400, 0.48 * vh)))); }
+// chiều cao ảnh xem trước dùng chung: ô ảnh/video = ô hiệu ứng / filter / chuyển cảnh
+function pvHeight() { return Math.max(60, Math.floor((sheetDef() - 120) / 2) - 16); }
 function sheetGrid(box) {
   if (box.id === 'fxdock') return box.querySelector('.fxstrip');
   if (box.id === 'insp') return box.querySelector('#inspBody .tpls');
@@ -6801,12 +6803,15 @@ function applySheetH(box) {
   if (!isMobile()) { box.style.height = ''; return; }
   const vh = window.innerHeight; const def = sheetDef(); box.style.height = def + 'px';
   let step = 90; const g = sheetGrid(box);
+  const pv = pvHeight(); document.documentElement.style.setProperty('--pvH', pv + 'px'); if (g && g.id === 'tbMedia') g.style.marginBottom = '';
   if (g && g.offsetParent) {
     const cs = getComputedStyle(g); const gap = parseFloat(cs.rowGap) || 6; let A;
     if (box.id === 'fxdock') A = g.clientHeight;
     else if (g.id === 'tbMedia') A = g.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     else { const sc = g.closest('.tb, #inspBody'); A = sc.clientHeight - (g.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop) - 1; }
-    if (A > 0) { const rowH = Math.max(50, Math.floor((A - gap) / 2)); box.style.setProperty('--rowH', rowH + 'px'); box.style.setProperty('--colW', Math.round(box.id === 'fxdock' ? Math.max(62, Math.min(100, rowH - 18)) : Math.max(92, Math.min(150, rowH * 1.15))) + 'px'); step = rowH + gap; }
+    if (g.id === 'tbMedia') { // ảnh giữ đúng cỡ xem trước, 2 hàng; phần dư để trống phía dưới
+      box.style.setProperty('--rowH', pv + 'px'); step = pv + gap; g.style.marginBottom = Math.max(0, A - 2 * pv - gap) + 'px';
+    } else if (A > 0) { const rowH = Math.max(50, Math.floor((A - gap) / 2)); box.style.setProperty('--rowH', rowH + 'px'); box.style.setProperty('--colW', Math.round(box.id === 'fxdock' ? Math.max(62, Math.min(100, rowH - 18)) : Math.max(92, Math.min(150, rowH * 1.15))) + 'px'); step = rowH + gap; }
   }
   box._step = step;
   if (g && box.id === 'fxdock') requestAnimationFrame(() => { g.scrollTop = Math.round(g.scrollTop / step) * step; });
