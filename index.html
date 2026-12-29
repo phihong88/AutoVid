@@ -4973,23 +4973,13 @@ const TL = (() => {
         if (T.drag && T.drag.kind === 'slot' && T.drag.over === i && T.drag.from !== i) { g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; rr(g, x0 + 1, L.vid + 1, w - 2, L.vidH - 2, 4); g.stroke(); }
         if (w > 26) speedMark(g, s, i, x0, w);
         if (s.lockFx && w > 14) { g.fillStyle = '#e8e8ec'; g.beginPath(); g.arc(x0 + w - 7, L.vid + 7, 3.5, 0, 7); g.fill(); }
-        if (i > 0 && jVis(i)) { // nút chuyển cảnh giữa hai đoạn (bấm để chọn), như CapCut
+        if (i > 0 && (jVis(i) || (st.sel && st.sel.type === 'trans' && st.sel.k === i))) { // nút chuyển cảnh giữa hai đoạn (bấm để chọn), như CapCut
           const on = st.sel && st.sel.type === 'trans' && st.sel.k === i; const has = s.transitionIn.type !== 'cut'; const cy = L.vid + L.vidH / 2;
-          g.save(); g.translate(x0, cy); g.fillStyle = on ? '#e8e8ec' : has ? '#f2f2f3' : 'rgba(20,20,22,.85)'; g.strokeStyle = on ? '#e8e8ec' : 'rgba(255,255,255,.75)'; g.lineWidth = 1.3;
+          g.save(); g.translate(x0, cy); g.fillStyle = on ? '#2f8fe8' : has ? '#f2f2f3' : 'rgba(20,20,22,.85)'; g.strokeStyle = on ? '#ffffff' : 'rgba(255,255,255,.75)'; g.lineWidth = on ? 1.8 : 1.3; // đang chọn: ô nhỏ màu xanh
           const jz = Math.min(7, Math.max(4.5, Math.min(s.dur, p.slots[i - 1].dur) * T.pps / 5)); g.scale(jz / 7, jz / 7); rr(g, -7, -7, 14, 14, 3.5); g.fill(); g.stroke();
-          g.strokeStyle = on || has ? '#0f0f11' : '#f2f2f3'; g.lineWidth = 1.4; g.beginPath(); if (has) { g.fillStyle = on ? '#0f0f11' : '#0f0f11'; g.moveTo(-4, -3.5); g.lineTo(0, 0); g.lineTo(-4, 3.5); g.closePath(); g.moveTo(4, -3.5); g.lineTo(0, 0); g.lineTo(4, 3.5); g.closePath(); g.fill(); } else { g.moveTo(-3.5, 0); g.lineTo(3.5, 0); g.moveTo(0, -3.5); g.lineTo(0, 3.5); } g.stroke(); g.restore();
+          g.strokeStyle = on ? '#ffffff' : has ? '#0f0f11' : '#f2f2f3'; g.lineWidth = 1.4; g.beginPath(); if (has) { g.fillStyle = on ? '#ffffff' : '#0f0f11'; g.moveTo(-4, -3.5); g.lineTo(0, 0); g.lineTo(-4, 3.5); g.closePath(); g.moveTo(4, -3.5); g.lineTo(0, 0); g.lineTo(4, 3.5); g.closePath(); g.fill(); } else { g.moveTo(-3.5, 0); g.lineTo(3.5, 0); g.moveTo(0, -3.5); g.lineTo(0, 3.5); } g.stroke(); g.restore();
         }
       });
-      // chỗ nối đang chỉnh: khung trắng phủ đúng khoảng chuyển cảnh + nhãn (vẽ sau cùng để không bị đoạn kế che)
-      if (st.sel && st.sel.type === 'trans' && st.sel.k > 0 && p.slots[st.sel.k]) {
-        const k = st.sel.k, s = p.slots[k], tr = s.transitionIn, d = tr.type === 'cut' ? 0 : tr.dur || 0;
-        const cx = X(s.t0), bw = Math.max(34, d * T.pps), cy = L.vid + L.vidH / 2;
-        g.fillStyle = 'rgba(47,143,232,.38)'; g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; rr(g, cx - bw / 2, L.vid + 1, bw, L.vidH - 2, 5); g.fill(); g.stroke();
-        g.fillStyle = '#2f8fe8'; rr(g, cx - 11, cy - 11, 22, 22, 6); g.fill(); g.lineWidth = 1.5; g.stroke();
-        g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(cx - 6, cy - 5); g.lineTo(cx, cy); g.lineTo(cx - 6, cy + 5); g.closePath(); g.moveTo(cx + 6, cy - 5); g.lineTo(cx, cy); g.lineTo(cx + 6, cy + 5); g.closePath(); g.fill();
-        const lbl = k + '→' + (k + 1) + (d ? ' · ' + d.toFixed(1).replace('.', ',') + 's' : ''); g.font = '700 10.5px system-ui'; const tw = g.measureText(lbl).width + 10;
-        g.fillStyle = '#2f8fe8'; rr(g, cx - tw / 2, L.vid + 3, tw, 15, 4); g.fill(); g.fillStyle = '#ffffff'; g.fillText(lbl, cx - tw / 2 + 5, L.vid + 14);
-      }
       // chữ
       (p.titles || []).forEach((t) => {
         const x = X(ws() + t.start), w = Math.max(6, t.dur * T.pps); const sel = st.sel && st.sel.type === 'title' && st.sel.id === t.id;
