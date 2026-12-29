@@ -354,6 +354,12 @@ body.manual #dirbar .acts { margin-left: auto; }
 .trstrip .fxt .cv { aspect-ratio: 3/4; } .trstrip .fxt canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .trdur { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 2px 2px; border-top: 1px solid var(--line); }
 .trdur input { flex: 1; }
+/* máy tính: ô xem trước theo tỉ lệ ảnh, không ép khung dọc */
+@media (min-width: 821px) {
+  .fxg2 { grid-template-columns: repeat(auto-fill, minmax(var(--tmin, 92px), 1fr)); }
+  .fxg2 .fxt .cv, .trgrid .fxt .cv, .trstrip .fxt .cv { aspect-ratio: var(--pvr, .5625); }
+  #tbTrans .fxhead { position: sticky; top: -10px; z-index: 4; background: var(--panel); margin: -10px -10px 8px; padding: 10px; border-bottom: 1px solid var(--line); }
+}
 /* điện thoại / iPad: mọi bảng mở cao bằng nhau, lưới xem trước đúng 2 hàng trọn vẹn (kéo mép trên: 1 hàng ↔ nhiều hàng) */
 @media (max-width: 820px) {
   #lib .tb { padding-top: 14px; }
@@ -368,8 +374,11 @@ body.manual #dirbar .acts { margin-left: auto; }
   #lib .tpls canvas, #insp .tpls canvas { flex: 1; min-height: 0; height: 0; object-fit: contain; background: none; margin-bottom: 2px; }
   #lib #tbText { padding-bottom: 6px; }
   #insp .fxg2 { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)) !important; }
-  #insp .fxg2 .fxt .cv { aspect-ratio: 1; } #insp .fxg2 .fxt canvas { object-fit: cover; }
   #lib .tpls .tp span, #insp .tpls .tp span { flex: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #fxdock .fxstrip .fxt .cv { width: calc((var(--rowH, 86px) - 16px) * var(--pvr, .5625)); max-width: 100%; align-self: center; }
+  #fxdock .fxstrip .fxt canvas { object-fit: contain; }
+  #insp .fxg2 .fxt .cv { aspect-ratio: auto; height: 64px; width: calc(64px * var(--pvr, .5625)); max-width: 100%; margin: 0 auto; } #insp .fxg2 .fxt canvas { position: absolute; inset: 0; object-fit: contain; }
+  #insp .fxg2 .fxt .lb2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #fxdock .fxdockhead .trnav { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; }
   #fxdock .fxdockhead .trnav input { flex: 1; min-width: 40px; width: 40px; }
 }
@@ -4971,6 +4980,16 @@ const TL = (() => {
           g.strokeStyle = on || has ? '#0f0f11' : '#f2f2f3'; g.lineWidth = 1.4; g.beginPath(); if (has) { g.fillStyle = on ? '#0f0f11' : '#0f0f11'; g.moveTo(-4, -3.5); g.lineTo(0, 0); g.lineTo(-4, 3.5); g.closePath(); g.moveTo(4, -3.5); g.lineTo(0, 0); g.lineTo(4, 3.5); g.closePath(); g.fill(); } else { g.moveTo(-3.5, 0); g.lineTo(3.5, 0); g.moveTo(0, -3.5); g.lineTo(0, 3.5); } g.stroke(); g.restore();
         }
       });
+      // chỗ nối đang chỉnh: khung trắng phủ đúng khoảng chuyển cảnh + nhãn (vẽ sau cùng để không bị đoạn kế che)
+      if (st.sel && st.sel.type === 'trans' && st.sel.k > 0 && p.slots[st.sel.k]) {
+        const k = st.sel.k, s = p.slots[k], tr = s.transitionIn, d = tr.type === 'cut' ? 0 : tr.dur || 0;
+        const cx = X(s.t0), bw = Math.max(34, d * T.pps), cy = L.vid + L.vidH / 2;
+        g.fillStyle = 'rgba(47,143,232,.38)'; g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; rr(g, cx - bw / 2, L.vid + 1, bw, L.vidH - 2, 5); g.fill(); g.stroke();
+        g.fillStyle = '#2f8fe8'; rr(g, cx - 11, cy - 11, 22, 22, 6); g.fill(); g.lineWidth = 1.5; g.stroke();
+        g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(cx - 6, cy - 5); g.lineTo(cx, cy); g.lineTo(cx - 6, cy + 5); g.closePath(); g.moveTo(cx + 6, cy - 5); g.lineTo(cx, cy); g.lineTo(cx + 6, cy + 5); g.closePath(); g.fill();
+        const lbl = k + '→' + (k + 1) + (d ? ' · ' + d.toFixed(1).replace('.', ',') + 's' : ''); g.font = '700 10.5px system-ui'; const tw = g.measureText(lbl).width + 10;
+        g.fillStyle = '#2f8fe8'; rr(g, cx - tw / 2, L.vid + 3, tw, 15, 4); g.fill(); g.fillStyle = '#ffffff'; g.fillText(lbl, cx - tw / 2 + 5, L.vid + 14);
+      }
       // chữ
       (p.titles || []).forEach((t) => {
         const x = X(ws() + t.start), w = Math.max(6, t.dur * T.pps); const sel = st.sel && st.sel.type === 'title' && st.sel.id === t.id;
@@ -5905,12 +5924,26 @@ const FX = (() => {
   // ---------- ô xem trước ----------
   const R = { cv: null, eng: null, tiles: new Set(), vis: new Set(), raf: 0, src: null, srcKey: '', io: null, w: 90, h: 160 };
   function ensure() {
-    const pf = S.PLATFORMS[st.settings.platform] || { w: 1080, h: 1920 };
-    const w = 90, h = Math.round(Math.min(160, Math.max(50, 90 * pf.h / pf.w)));
     if (!R.cv) { R.cv = document.createElement('canvas'); R.eng = ENG.make(R.cv); }
-    if (R.cv.width !== w || R.cv.height !== h) { R.cv.width = w; R.cv.height = h; }
-    R.w = w; R.h = h;
+    sizeR();
     if (!R.io) R.io = new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? R.vis.add(e.target) : R.vis.delete(e.target))));
+  }
+  // ô xem trước theo đúng tỉ lệ ảnh đang xem để thấy trọn ảnh (máy tính vẽ nét hơn vì ô to)
+  function sizeR() {
+    if (!R.cv) return;
+    const pf = S.PLATFORMS[st.settings.platform] || { w: 1080, h: 1920 };
+    const a = R.src && R.src.w ? R.src : pf; const r = Math.min(2.4, Math.max(0.5, a.w / a.h));
+    const long = isMobile() ? 0 : 240;
+    const w = long ? (r >= 1 ? long : Math.round(long * r)) : 90, h = long ? (r >= 1 ? Math.round(long / r) : long) : Math.round(90 / r);
+    if (R.cv.width !== w || R.cv.height !== h) { R.cv.width = w; R.cv.height = h; R.pairKey = null; }
+    R.w = w; R.h = h;
+    const root = document.documentElement.style; root.setProperty('--pvr', (w / h).toFixed(3)); root.setProperty('--tmin', r > 1.15 ? '132px' : '92px');
+  }
+  // thu ảnh nguồn về cỡ xem trước (khử răng cưa, đỡ nặng máy)
+  function smallSrc(img, w, h) {
+    const k = 640 / Math.max(w, h); if (k >= 1) return { img, w, h };
+    const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
+    return { img: c, w: c.width, h: c.height };
   }
   function sample() { // ảnh mẫu trung tính khi chưa có ảnh nào
     const c = document.createElement('canvas'); c.width = 270; c.height = 480; const g = c.getContext('2d');
@@ -5921,18 +5954,19 @@ const FX = (() => {
   }
   // nguồn: ảnh của đoạn đang chọn → đoạn ở đầu phát → ảnh đầu tiên trong thư viện
   function pickMedia() {
-    const i = targetSlot();
+    const i = st.plan && st.sel && st.sel.type === 'trans' && st.plan.slots[st.sel.k - 1] ? st.sel.k - 1 : targetSlot();
     if (st.plan && i != null && st.plan.slots[i]) return { m: st.media[st.plan.slots[i].clip.file], shot: st.shotById[st.plan.slots[i].clip.shotId] };
     if (st.oneImage && st.media[st.oneImage]) return { m: st.media[st.oneImage], shot: (st.media[st.oneImage].shots || [])[0] };
     const ids = st.files.filter((id) => st.media[id].status === 'done' && !st.media[id].off);
     const im = ids.find((id) => st.media[id].kind === 'image') || ids[0];
     return im ? { m: st.media[im], shot: (st.media[im].shots || [])[0] } : null;
   }
-  function refreshSrc() {
+  function refreshSrc() { loadSrc(); sizeR(); }
+  function loadSrc() {
     const pm = pickMedia(); const key = pm ? pm.m.id + ':' + (pm.shot ? pm.shot.id : '') : 'sample';
     if (key === R.srcKey && R.src) return; R.srcKey = key;
     if (!pm) { const c = sample(); R.src = { img: c, w: c.width, h: c.height }; return; }
-    if (pm.m.kind === 'image' && pm.m.bitmap) { R.src = { img: pm.m.bitmap, w: pm.m.w || pm.m.bitmap.width, h: pm.m.h || pm.m.bitmap.height }; return; }
+    if (pm.m.kind === 'image' && pm.m.bitmap) { R.src = smallSrc(pm.m.bitmap, pm.m.bitmap.width, pm.m.bitmap.height); return; }
     if (pm.shot && pm.shot.thumb) { const im = new Image(); im.onload = () => { createImageBitmap(im).then((b) => { if (R.srcKey === key) R.src = { img: b, w: b.width, h: b.height }; }); }; im.src = pm.shot.thumb; if (!R.src) { const c = sample(); R.src = { img: c, w: c.width, h: c.height }; } }
   }
   const HITS = [{ t: 0, s: 1 }, { t: 0.6, s: 0.6 }, { t: 1.2, s: 0.9 }, { t: 1.8, s: 0.6 }];
@@ -6058,13 +6092,14 @@ const FX = (() => {
     const k = transTarget(); if (k == null) return; const dur = st.transDur || 0.5;
     commit(() => { if (all) { p.slots.forEach((s, j) => { if (j > 0) setTrans(p, j, type, dur); }); st.transAll = { type, dur }; } else setTrans(p, k, type, dur); });
     st.sel = { type: 'trans', k };
-    previewJunction(k);
+    showJunction(k); previewJunction(k);
     render();
   }
+  function showJunction(k) { const p = st.plan; if (p && p.slots[k]) { TL.ensureVisible(p.slots[k].t0); TL.draw(); } }
   // xem thử quanh chỗ nối rồi tự dừng (không trôi sang chỗ khác)
   let pvT = 0;
   function previewJunction(k) { const p = st.plan; clearTimeout(pvT); const at = Math.max(0, p.slots[k].t0 - p.music.start - 0.8); PLAY.seek(at); togglePlay(true); pvT = setTimeout(() => { if (st.sel && !(st.sel.type === 'trans' && st.sel.k === k)) return; togglePlay(false); PLAY.seek(Math.max(0, p.slots[k].t0 - p.music.start + 0.05)); st.sel = { type: 'trans', k }; TL.draw(); }, 1900); } // đã chọn chỗ khác thì không kéo về
-  function stepJunction(dir) { const p = st.plan; const k = transTarget(); if (k == null) return; const nk = Math.max(1, Math.min(p.slots.length - 1, k + dir)); clearTimeout(pvT); togglePlay(false); st.sel = { type: 'trans', k: nk }; PLAY.seek(Math.max(0, p.slots[nk].t0 - p.music.start + 0.05)); TL.draw(); render(); }
+  function stepJunction(dir) { const p = st.plan; const k = transTarget(); if (k == null) return; const nk = Math.max(1, Math.min(p.slots.length - 1, k + dir)); clearTimeout(pvT); togglePlay(false); st.sel = { type: 'trans', k: nk }; PLAY.seek(Math.max(0, p.slots[nk].t0 - p.music.start + 0.05)); showJunction(nk); render(); }
   function setTransDur(v, all) {
     st.transDur = v; const p = st.plan; if (!p) return; const k = transTarget(); if (k == null) return;
     commit(() => { (all ? p.slots.map((_, j) => j).filter((j) => j > 0) : [k]).forEach((j) => { const tp = p.slots[j].transitionIn.type; if (tp !== 'cut') setTrans(p, j, tp, v); }); }, true);
@@ -6086,12 +6121,12 @@ const FX = (() => {
     const all = el('button', { class: 'btn small', style: 'flex:none', onclick: () => chooseTrans(cur.type || 'cut', true) }, 'Áp dụng cho tất cả');
     if (compact) {
       // điện thoại: gói gọn một dòng (chỗ nối · thời lượng · áp tất cả) để lưới bên dưới đủ 2 hàng
-      all.textContent = 'Tất cả'; all.title = 'Áp dụng cho tất cả'; all.setAttribute('aria-label', 'Áp dụng cho tất cả');
+      all.textContent = 'Áp tất cả'; all.title = 'Áp dụng cho tất cả'; all.setAttribute('aria-label', 'Áp dụng cho tất cả');
       head.append(el('div', { class: 'trnav' }, nav(-1, '‹'), el('span', { class: 'small', style: 'white-space:nowrap' }, k + '→' + (k + 1)), nav(1, '›'), durIn, lab, all));
       el0.append(head);
       return;
     }
-    const row = el('div', { style: 'display:flex;align-items:center;gap:6px;flex:1;min-width:0' }, nav(-1, '‹'), el('span', { class: 'small', style: 'white-space:nowrap' }, k + ' → ' + (k + 1)), nav(1, '›'), durIn, lab, all);
+    const row = el('div', { style: 'display:flex;align-items:center;gap:6px;flex:1;min-width:0' }, nav(-1, '‹'), el('span', { class: 'small', style: 'white-space:nowrap' }, 'Chỗ ' + k + ' → ' + (k + 1)), nav(1, '›'), durIn, lab, all);
     head.append(row);
     el0.append(head);
   }
@@ -6105,16 +6140,55 @@ const FX = (() => {
     if (m && m.kind === 'image' && m.bitmap) return { img: m.bitmap, w: m.w || m.bitmap.width, h: m.h || m.bitmap.height };
     return fb;
   }
+  // lấy đúng khung hình của video ở thời điểm cần (cuối đoạn trước / đầu đoạn sau); đọc lần lượt, có nhớ lại
+  const grabbed = new Map(); let grabQ = Promise.resolve();
+  function grabFrame(m, t) {
+    const key = m.id + ':' + t.toFixed(1); if (grabbed.has(key)) return grabbed.get(key);
+    grabbed.set(key, null);
+    grabQ = grabQ.then(() => new Promise((done) => {
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+      let ended = false; const end = () => { if (ended) return; ended = true; clearTimeout(to); v.removeAttribute('src'); v.load(); done(); };
+      const to = setTimeout(end, 6000);
+      v.onerror = end; v.onloadedmetadata = () => { v.currentTime = Math.max(0.01, Math.min(t, (v.duration || t) - 0.05)); };
+      v.onseeked = () => { const shot = () => { if (ended || !v.videoWidth) return end(); const k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)); const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); grabbed.set(key, { img: c, w: c.width, h: c.height }); R.pairKey = null; end(); }; setTimeout(shot, 60); };
+      v.src = m.url; v.load();
+    }));
+    return null;
+  }
+  const thumbSrc = new Map();
+  function fromThumb(url) {
+    if (!url) return null; let e = thumbSrc.get(url);
+    if (!e) { e = { s: null }; thumbSrc.set(url, e); const im = new Image(); im.onload = () => { e.s = { img: im, w: im.naturalWidth, h: im.naturalHeight }; R.pairKey = null; }; im.src = url; }
+    return e.s;
+  }
+  function slotSrc(j, atEnd) {
+    const sl = st.plan.slots[j], c = sl.clip, m = st.media[c.file]; if (!m) return null;
+    if (m.kind === 'image') return m.bitmap ? smallSrc(m.bitmap, m.bitmap.width, m.bitmap.height) : null;
+    const from = c.srcStart || 0; let t = from + 0.05;
+    if (atEnd) { t = from + (c.speed || 1) * Math.max(0.1, sl.t1 - sl.t0) - 0.08; if (c.srcEnd > from) t = Math.min(t, c.srcEnd - 0.05); }
+    const sh = st.shotById[c.shotId];
+    return grabFrame(m, Math.max(0, t)) || fromThumb((sh && sh.thumb) || c.thumb);
+  }
+  // chỉ có một ảnh duy nhất: cảnh sau là chính ảnh đó phóng gần (không dùng ảnh mẫu màu hồng)
+  function zoomed(src) { const c = document.createElement('canvas'); c.width = Math.round(src.w); c.height = Math.round(src.h); c.getContext('2d').drawImage(src.img, src.w * 0.18, src.h * 0.14, src.w * 0.64, src.h * 0.64, 0, 0, c.width, c.height); return { img: c, w: c.width, h: c.height }; }
+  function pairKeyNow() {
+    const p = st.plan, k = p ? transTarget() : null; if (k == null) return 'x:' + st.files.length;
+    const a = p.slots[k - 1].clip, b = p.slots[k].clip; return [k, a.file, a.srcStart, a.srcEnd, b.file, b.srcStart, a.lut, b.lut, p.settings.lut].join('|');
+  }
   function transFrame(tile, now) {
     const id = tile.dataset.p.slice(3); const def = S.TRANSITIONS[id] || {};
-    if (!R.pairKey || R.pairKey !== (st.plan ? transTarget() + ':' + st.plan.slots.length : 'x')) {
-      R.pairKey = st.plan ? transTarget() + ':' + st.plan.slots.length : 'x'; const [a, b] = pickPair();
-      const sm = sample(); const smb = sample(); const g = smb.getContext('2d'); g.globalCompositeOperation = 'hue'; g.fillStyle = '#c0306a'; g.fillRect(0, 0, smb.width, smb.height);
-      R.tA = srcOfMedia(a, R.src || { img: sm, w: sm.width, h: sm.height }); R.tB = srcOfMedia(b, { img: smb, w: smb.width, h: smb.height });
-      if (R.tA === R.tB || (a && b && a === b)) R.tB = { img: smb, w: smb.width, h: smb.height };
+    const key = pairKeyNow();
+    if (R.pairKey !== key) {
+      R.pairKey = key; const p = st.plan, k = p ? transTarget() : null; const base = R.src || (() => { const c = sample(); return { img: c, w: c.width, h: c.height }; })();
+      R.lutA = R.lutB = 'none';
+      if (k != null) {
+        R.tA = slotSrc(k - 1, true) || base; R.tB = slotSrc(k, false) || base;
+        const a = p.slots[k - 1].clip, b = p.slots[k].clip; R.lutA = a.lut || p.settings.lut || 'none'; R.lutB = b.lut || p.settings.lut || 'none';
+        if (a.file === b.file && st.media[a.file] && st.media[a.file].kind === 'image') R.tB = zoomed(R.tA);
+      } else { const [a, b] = pickPair(); R.tA = srcOfMedia(a, base); R.tB = a && b && a !== b ? srcOfMedia(b, base) : zoomed(R.tA); }
     }
     const t = (now / 1000) % 2.0, d = 0.7; const q = Math.max(0, Math.min(1, (t - 0.6) / d));
-    const mk = (src, tl, L, extra) => { const lp = ENG.layerParams(Object.assign({ slot: { effects: [], hits: [] }, clip: { isImage: true, speed: 1 }, t: tl, L, hIn: 0, dIn: 0, dOut: 0, eIn: null, eOut: null, W: R.w, H: R.h, beat: 0.6, globalLut: 'none', index: 0, sw: src.w, sh: src.h, fitMode: 'crop' }, extra)); lp.src = src.img; lp.still = true; return lp; };
+    const mk = (src, tl, L, extra) => { const lp = ENG.layerParams(Object.assign({ slot: { effects: [], hits: [] }, clip: { isImage: true, speed: 1 }, t: tl, L, hIn: 0, dIn: 0, dOut: 0, eIn: null, eOut: null, W: R.w, H: R.h, beat: 0.6, globalLut: src === R.tB ? R.lutB : R.lutA, index: 0, sw: src.w, sh: src.h, fitMode: 'crop' }, extra)); lp.src = src.img; lp.still = true; return lp; };
     let fr;
     if (id === 'cut' || q <= 0 || q >= 1) { const useB = id === 'cut' ? t > 1.0 : q >= 1; fr = { A: useB ? mk(R.tB, t - 1.0, 1.4) : mk(R.tA, t, 1.4), B: null, time: t }; }
     else {
@@ -6136,8 +6210,7 @@ const FX = (() => {
     if (headOnly) { el0.append(el('div', { class: 'meta' }, isMobile() ? '' : 'Chọn kiểu chuyển cảnh ở cột bên trái. Chuyển cảnh chạy theo thời lượng cố định, không đập theo nhạc.')); return; }
     const k = transTarget(); const cur = st.plan && k != null ? st.plan.slots[k].transitionIn.type : null;
     if (compact) {
-      el0.append(el('div', { class: 'fxchips' }, ...TCATS.map(([c, n]) => el('span', { class: c === tcat ? 'sel' : '', onclick: () => { tcat = c; render(); } }, n))));
-      const g = el('div', { class: 'fxstrip trstrip' }); TRANS.filter((x) => x.cat === tcat).forEach((x) => g.append(transTile(x, cur === x.id, true))); el0.append(g);
+      const g = allStrip(el0, 'trans', TCATS, (c) => TRANS.filter((x) => x.cat === c).map((x) => transTile(x, cur === x.id, true)), ' trstrip');
       if (st.plan) g.append(endRow());
     } else {
       for (const [c, n] of TCATS) { el0.append(el('div', { class: 'fxcat' }, n)); const g = el('div', { class: 'fxg2' }); TRANS.filter((x) => x.cat === c).forEach((x) => g.append(transTile(x, cur === x.id))); el0.append(g); }
@@ -6166,6 +6239,33 @@ const FX = (() => {
     for (const f of [...left]) { const q = PRESETS.filter((p) => p.fx && p.fx[0] === f).sort((a, b) => a.fx.length - b.fx.length)[0]; if (q && !out.includes(q.id)) { out.unshift(q.id); left.delete(f); } }
     return out;
   }
+  // bảng dưới trên điện thoại: một lưới gồm TẤT CẢ, chip danh mục tự sáng theo chỗ đang lướt; vị trí cuộn được giữ nguyên
+  const dpos = { fx: 0, trans: 0, filter: 0 };
+  function allStrip(el0, mode, cats, make, cls) {
+    R.tiles.forEach((t) => { if (!t.isConnected) { R.io.unobserve(t); R.tiles.delete(t); R.vis.delete(t); } });
+    const chips = el('div', { class: 'fxchips' }, el('span', { 'data-c': '' }, 'Tất cả'), ...cats.map(([k, n]) => el('span', { 'data-c': k }, n)));
+    const g = el('div', { class: 'fxstrip' + (cls || '') });
+    const heads = [];
+    for (const [k] of cats) { const ts = make(k); if (!ts.length) continue; ts[0].style.gridColumnStart = '1'; heads.push([k, ts[0]]); g.append(...ts); }
+    let cur = null, lock = null;
+    const topOf = (t) => t.getBoundingClientRect().top - g.getBoundingClientRect().top + g.scrollTop;
+    const mark = (k) => {
+      if (k === cur) return; cur = k;
+      [...chips.children].forEach((c) => { const on = c.dataset.c === k; c.classList.toggle('sel', on); if (on) chips.scrollLeft += c.getBoundingClientRect().left - chips.getBoundingClientRect().left - (chips.clientWidth - c.offsetWidth) / 2; });
+    };
+    const spy = () => {
+      if (!g.isConnected || !g.clientHeight) return; dpos[mode] = g.scrollTop; if (lock != null) return mark(lock);
+      let k = '';
+      if (g.scrollTop > 4 && heads.length) { for (const [c, t] of heads) if (topOf(t) <= g.scrollTop + t.offsetHeight / 2) k = c; if (g.scrollTop >= g.scrollHeight - g.clientHeight - 2) k = heads[heads.length - 1][0]; }
+      mark(k);
+    };
+    chips.onclick = (e) => { const c = e.target.closest('span'); if (!c) return; const h = heads.find((x) => x[0] === c.dataset.c); lock = c.dataset.c; g.scrollTop = h ? topOf(h[1]) : 0; dpos[mode] = g.scrollTop; mark(lock); };
+    g.addEventListener('scroll', spy, { passive: true });
+    ['touchstart', 'pointerdown', 'wheel'].forEach((ev) => g.addEventListener(ev, () => { lock = null; }, { passive: true }));
+    g._restore = () => { if (!g.clientHeight) return; g.scrollTop = dpos[mode]; spy(); };
+    el0.append(chips, g);
+    return g;
+  }
   let stripCat = 'beat';
   function headRow(target, i, compact) {
     const lockedN = st.plan ? st.plan.slots.filter((s) => s.lockFx).length : 0;
@@ -6181,10 +6281,9 @@ const FX = (() => {
     else head.append(el('div', { class: 'small muted', style: 'flex:1' }, 'Áp cho cả video'));
     head.append(...headRow(target, i, true).filter(Boolean).slice(0, 1));
     if (st.plan && target === 'slot' && cur.length) head.append(el('button', { class: 'btn small', onclick: () => { commit(() => { st.fxAll = cur.slice(); st.fxLock = {}; st.plan.slots.forEach((x) => setPresets(x, cur)); }, false); toast('Đã áp hiệu ứng cho tất cả ảnh/video'); render(); } }, 'Áp dụng cho tất cả'));
-    el0.append(head, el('div', { class: 'fxchips' }, ...CATS.map(([k, n]) => el('span', { class: k === stripCat ? 'sel' : '', onclick: () => { stripCat = k; render(); } }, n))));
-    const g = el('div', { class: 'fxstrip' });
-    const lc = lutCur(i, target); PRESETS.filter((p) => p.cat === stripCat).forEach((p) => g.append(tileOf(p, isSel(p, cur, lc), target)));
-    el0.append(g); kick();
+    el0.append(head);
+    const lc = lutCur(i, target); allStrip(el0, 'fx', CATS, (k) => PRESETS.filter((p) => p.cat === k).map((p) => tileOf(p, isSel(p, cur, lc), target)));
+    kick();
   }
   let fltCat = 'flt-basic';
   function filterHead(target, i) {
@@ -6198,9 +6297,9 @@ const FX = (() => {
   function filterStrip(el0) {
     ensure(); refreshSrc();
     const target = st.plan ? st.fxTarget : 'all'; const i = targetSlot(); const lc = lutCur(i, target);
-    el0.append(filterHead(target, i), el('div', { class: 'fxchips' }, ...FCATS.map(([k, n]) => el('span', { class: k === fltCat ? 'sel' : '', onclick: () => { fltCat = k; render(); } }, n))));
-    const g = el('div', { class: 'fxstrip' }); PRESETS.filter((p) => p.cat === fltCat).forEach((p) => g.append(tileOf(p, isSel(p, [], lc), target)));
-    el0.append(g); kick();
+    el0.append(filterHead(target, i));
+    allStrip(el0, 'filter', FCATS, (k) => PRESETS.filter((p) => p.cat === k).map((p) => tileOf(p, isSel(p, [], lc), target)));
+    kick();
   }
   function filterGallery(el0) {
     ensure(); refreshSrc();
@@ -6243,15 +6342,13 @@ const FX = (() => {
   // dựng lại bảng mà không nhảy về đầu: giữ vị trí cuộn dọc, thanh nhóm, và dải ô (nếu vẫn cùng nhóm)
   const SCR = '.fxchips, .fxstrip, .fxg2, .trgrid, .fxcats';
   function keep(c, fn) {
-    const ck = tcat + '|' + stripCat; const y = c.scrollTop; const snap = [...c.querySelectorAll(SCR)].map((e) => [e.className, e.scrollLeft, e.scrollTop, e.classList.contains('fxchips')]);
+    const ck = tcat + '|' + stripCat; const y = c.scrollTop; const sel = c.id === 'fxdockBody' ? '.fxg2, .trgrid, .fxcats' : SCR; const snap = [...c.querySelectorAll(sel)].map((e) => [e.className, e.scrollLeft, e.scrollTop, e.classList.contains('fxchips')]);
     fn(); c.scrollTop = y; const same = ck === tcat + '|' + stripCat;
-    [...c.querySelectorAll(SCR)].forEach((e, i) => { const q = snap[i]; if (q && q[0] === e.className && (q[3] || same)) { e.scrollLeft = q[1]; e.scrollTop = q[2]; } });
+    [...c.querySelectorAll(sel)].forEach((e, i) => { const q = snap[i]; if (q && q[0] === e.className && (q[3] || same)) { e.scrollLeft = q[1]; e.scrollTop = q[2]; } });
   }
   let wantReveal = false;
   function scrollToSel(c) {
     const t = c && c.querySelector('.fxt.sel'); if (!t) return; const tr = t.getBoundingClientRect();
-    const g = t.parentElement; // lưới trong bảng dưới (điện thoại): cuộn theo hàng trọn vẹn, không cắt ngang ảnh
-    if (isMobile() && c.id === 'fxdockBody' && g.classList.contains('fxstrip')) { const step = t.offsetHeight + (parseFloat(getComputedStyle(g).rowGap) || 8); const row = Math.round((tr.top - g.getBoundingClientRect().top + g.scrollTop) / step); const vis = Math.max(1, Math.round(g.clientHeight / step)); if (row * step < g.scrollTop - 1 || (row + 1) * step > g.scrollTop + g.clientHeight + 9) g.scrollTop = Math.max(0, row - vis + 1) * step; return; }
     for (let a = t.parentElement; a && a !== document.body; a = a.parentElement) {
       const ar = a.getBoundingClientRect(); const cs = getComputedStyle(a);
       if (a.scrollWidth > a.clientWidth + 2 && /auto|scroll/.test(cs.overflowX)) a.scrollLeft += (tr.left - ar.left) - (a.clientWidth - tr.width) / 2;
@@ -6272,8 +6369,8 @@ const FX = (() => {
     const tb = $('#tbFx'); if (tb && !tb.classList.contains('hide') && tb.offsetParent) keep(tb, () => { tb.innerHTML = ''; gallery(tb); });
     const tt = $('#tbTrans'); if (tt && !tt.classList.contains('hide') && tt.offsetParent) keep(tt, () => { tt.innerHTML = ''; transGallery(tt); });
     const tf = $('#tbFilter'); if (tf && !tf.classList.contains('hide') && tf.offsetParent) keep(tf, () => { tf.innerHTML = ''; filterGallery(tf); });
-    if (wantReveal) { wantReveal = false; requestAnimationFrame(() => { [tb, tt, tf, $('#fxdockBody')].forEach((c) => { if (c && c.offsetParent) scrollToSel(c); }); }); }
-    const dk = $('#fxdockBody'); if (dk && !$('#fxdock').classList.contains('hide')) keep(dk, () => { dk.innerHTML = ''; if (st.dockMode === 'trans') transGallery(dk, true); else if (st.dockMode === 'filter') filterStrip(dk); else strip(dk); applySheetH($('#fxdock')); });
+    if (wantReveal) { wantReveal = false; requestAnimationFrame(() => { [tb, tt, tf].forEach((c) => { if (c && c.offsetParent) scrollToSel(c); }); }); }
+    const dk = $('#fxdockBody'); if (dk && !$('#fxdock').classList.contains('hide')) keep(dk, () => { dk.innerHTML = ''; if (st.dockMode === 'trans') transGallery(dk, true); else if (st.dockMode === 'filter') filterStrip(dk); else strip(dk); applySheetH($('#fxdock')); const g = dk.querySelector('.fxstrip'); if (g && g._restore) g._restore(); });
     if (st.sel && ((st.sel.type === 'slot' && st.inspTab === 'fx') || st.sel.type === 'trans')) renderInspector();
   }
   function srcChanged() { R.srcKey = ''; R.pairKey = null; }
@@ -8164,7 +8261,7 @@ function selectFromTL(x) {
 function openTrans(k) {
   if (!st.plan || st.plan.slots.length < 2) return; togglePlay(false);
   if (typeof k !== 'number') { const i = curSlot(); k = Math.min(st.plan.slots.length - 1, Math.max(1, i + 1)); }
-  st.sel = { type: 'trans', k }; TL.draw(); renderInspector();
+  st.sel = { type: 'trans', k }; TL.ensureVisible(st.plan.slots[k].t0); TL.draw(); renderInspector();
   if (isMobile()) { if (!($('#mobnav button.on') && $('#mobnav button.on').dataset.m === 'trans')) mobile('trans'); else FX.render(); }
   else { libTab('trans'); }
   FX.reveal();
